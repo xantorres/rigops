@@ -183,6 +183,42 @@ class IncludeTests(unittest.TestCase):
             config.load(main)
         self.assertIn("more than once", str(ctx.exception))
 
+    def _custom(self, *names):
+        return {"doctor": {"checks": {"custom": [{"name": n, "command": "true"} for n in names]}}}
+
+    def test_custom_check_name_in_two_files_is_error(self):
+        inc = self.write("inc.json", self._custom("x"))
+        main = self.write("main.json", {"include": [str(inc)], **self._custom("x")})
+        with self.assertRaises(RigopsError) as ctx:
+            config.load(main)
+        msg = str(ctx.exception)
+        self.assertIn("'x'", msg)
+        self.assertIn(str(main), msg)
+        self.assertIn(str(inc), msg)
+
+    def test_custom_check_name_twice_in_one_file_is_error(self):
+        main = self.write("main.json", self._custom("x", "x"))
+        with self.assertRaises(RigopsError) as ctx:
+            config.load(main)
+        self.assertIn("'x'", str(ctx.exception))
+        self.assertIn(str(main), str(ctx.exception))
+
+    def test_custom_check_name_twice_across_two_includes_is_error(self):
+        self.write("a.json", self._custom("x"))
+        self.write("b.json", self._custom("x"))
+        main = self.write("main.json", {"include": ["a.json", "b.json"]})
+        with self.assertRaises(RigopsError) as ctx:
+            config.load(main)
+        self.assertIn("a.json", str(ctx.exception))
+        self.assertIn("b.json", str(ctx.exception))
+
+    def test_unique_custom_check_names_load_together(self):
+        inc = self.write("inc.json", self._custom("y", "z"))
+        main = self.write("main.json", {"include": [str(inc)], **self._custom("x")})
+        loaded = config.load(main)
+        self.assertEqual(
+            [c["name"] for c in loaded["doctor"]["checks"]["custom"]], ["x", "y", "z"])
+
     def test_tilde_expanded(self):
         home = os.environ.get("HOME")
         os.environ["HOME"] = str(self.dir)

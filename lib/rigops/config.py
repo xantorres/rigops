@@ -91,7 +91,24 @@ def _combine(base, extra, sources, extra_src, prefix=""):
     return merged
 
 
+def _claim_check_names(owners: dict, path: Path, overlay: dict) -> None:
+    doctor = overlay.get("doctor")
+    checks = doctor.get("checks") if isinstance(doctor, dict) else None
+    custom = checks.get("custom") if isinstance(checks, dict) else None
+    for entry in custom if isinstance(custom, list) else []:
+        name = entry.get("name") if isinstance(entry, dict) else None
+        if not isinstance(name, str):
+            continue
+        if name in owners:
+            raise RigopsError(
+                f"config conflict on custom check {name!r}: "
+                f"{owners[name]} and {path} both define it")
+        owners[name] = path
+
+
 def _with_includes(cfg_path: Path, overlay: dict) -> dict:
+    owners: dict = {}
+    _claim_check_names(owners, cfg_path, overlay)
     includes = overlay.get("include")
     if includes is None:
         return overlay
@@ -113,6 +130,7 @@ def _with_includes(cfg_path: Path, overlay: dict) -> dict:
         inc = _read_overlay(inc_path)
         if "include" in inc:
             raise RigopsError(f"config {inc_path}: nested include is not supported")
+        _claim_check_names(owners, inc_path, inc)
         merged = _combine(merged, inc, sources, inc_path)
     merged["include"] = list(includes)
     return merged

@@ -333,6 +333,37 @@ class DoctorBacklogRunTests(unittest.TestCase):
         self.assertEqual([(g["kind"], g["status"]) for g in record["gates"]], [("config", "fail")])
         self.assertIn("config load fail", hook._stale_line(record, {}))
 
+    def _break_config(self):
+        (self.tmp / "config.json").write_text(
+            json.dumps({"include": [str(self.tmp / "gone.json")]}))
+        os.chmod(self.tmp / "config.json", 0o600)
+
+    def test_exit_zero_still_prints_the_load_error(self):
+        self._break_config()
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self._run("--exit-zero")
+        self.assertIn("error: config ", err.getvalue())
+        self.assertIn("include file missing", err.getvalue())
+
+    def test_config_only_with_a_broken_config_writes_no_gate(self):
+        self._break_config()
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(doctor.main(["--config-only", "--exit-zero"]), 0)
+        self.assertFalse(core.local_state_path(core.GATES_STATE_NAME).exists())
+
+    def test_load_gate_keeps_its_first_since_across_runs(self):
+        self._break_config()
+        path = core.local_state_path(core.GATES_STATE_NAME)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self._run("--exit-zero")
+        record = json.loads(path.read_text())
+        record["gates"][0]["since"] = "2020-01-01T00:00:00Z"
+        path.write_text(json.dumps(record))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self._run("--exit-zero")
+        self.assertEqual(json.loads(path.read_text())["gates"][0]["since"], "2020-01-01T00:00:00Z")
+
     def test_unloadable_config_without_exit_zero_still_errors_and_records(self):
         (self.tmp / "config.json").write_text(
             json.dumps({"include": [str(self.tmp / "gone.json")]}))
