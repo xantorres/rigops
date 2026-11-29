@@ -147,5 +147,7 @@ def load_registry(path) -> list[dict]:
             item.pop("max_age_h", None)
         else:
             item["max_age_h"] = _coerce_max_age_h(item["max_age_h"], item_id)
+        if item.get("health", "-").strip() in ("", "-") and item.get("evidence_file", "").strip():
+            item["health"] = item["evidence_file"].strip()
         item["max_runtime_h"] = _coerce_max_runtime_h(item.get("max_runtime_h"), item_id)
     return items

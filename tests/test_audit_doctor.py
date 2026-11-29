@@ -414,3 +414,34 @@ class MemoryLineLengthTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EvidenceFileFallbackTests(unittest.TestCase):
+    def _load(self, health, extra):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "registry.md"
+            path.write_text(
+                "schema: rigops.v1\nitems:\n  - id: a\n    domain: x\n    trigger: claude-mcp\n"
+                "    entry_point: x\n    output: x\n    cadence: weekly\n"
+                f"    last_verified: 2026-08-01\n    health: {health}\n    group: G\n{extra}---\n"
+            )
+            return registry.load_registry(path)[0]
+
+    def test_evidence_file_fills_a_dash_health(self):
+        item = self._load("-", "    evidence_file: /tmp/run-stamp\n")
+        self.assertEqual(item["health"], "/tmp/run-stamp")
+
+    def test_health_of_its_own_wins_over_evidence_file(self):
+        item = self._load("/tmp/own", "    evidence_file: /tmp/run-stamp\n")
+        self.assertEqual(item["health"], "/tmp/own")
+
+    def test_dash_health_without_evidence_file_stays_unjudged(self):
+        self.assertEqual(self._load("-", "")["health"], "-")
+
+    def test_fallback_file_is_judged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stamp = _aged_file(tmp, 11)
+            item = self._load("-", f"    evidence_file: {stamp}\n")
+            item.update(cadence="daily", max_runtime_h=6.0)
+            job = _judge_evidence_only_item(item, False)
+            self.assertIsNotNone(job["evidence_age_h"])
