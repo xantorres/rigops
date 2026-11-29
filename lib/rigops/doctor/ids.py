@@ -8,6 +8,7 @@ driver itself. Renaming an entry breaks every backlog line deduplicated on it.
 from __future__ import annotations
 
 EXIT_1_FINDINGS = frozenset({
+    ("agents", "read_only_bash:*"),
     ("agents", "read_only_edit:*"),
     ("budget", "always_on"),
     ("jobs", "program:*"),

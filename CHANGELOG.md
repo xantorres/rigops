@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Registry rows take an optional `max_age_h`: a row with no interval (on-demand, manual, deadline) is `stale` once its evidence is older.
+- `doctor.stale_slack` sets the interval multiplier per cadence kind (default `1.5` for all).
+- `doctor.session_stamps` writes a stamp file's mtime from the newest session of a desktop-scheduled task.
+- `doctor` warns on a `deadline YYYY-MM-DD` cadence that has passed, and `doctor.backlog_append` appends each finding's proposed backlog line once.
+- `doctor.memory.index_line_max_chars` caps the length of a memory index line (`0` is off).
+- The `agents` check flags a read-only agent that grants Bash with no `bash_reason:` line.
+
+### Changed
+
+- The "not judged" line of `doctor --report` skips rows with `trigger: manual`.
+
 ## [1.0.0rc3] - 2026-11-28
 
 No code change since 1.0.0rc2.
@@ -34,6 +47,8 @@ No code change since 1.0.0rc2.
 
 - `doctor` can exit `1` where 1.0.0rc1 exited `0`: on a relative markdown link that does not resolve, on an unknown agent name in a bullet under an agents heading, or on a stale `temp_git_*` directory in the plugin cache.
 - New keys: `reaper.dev_server_sweep` (default `false`), `reaper.dev_server_min_age_s` (default `10800`) and `reaper.dev_server_patterns` (unset uses a built-in list of dev and watch commands; setting it replaces that list). With the defaults `reap --procs-only` signals no dev server.
+- New keys, all inert by default: `doctor.stale_slack` (`{}`), `doctor.session_stamps` (`[]`), `doctor.backlog_append` (`false`) and `doctor.memory.index_line_max_chars` (`0`).
+- `doctor` exits `1` for a read-only agent that grants Bash with no `bash_reason:` line.
 
 ## [1.0.0rc1] - 2026-11-27
 

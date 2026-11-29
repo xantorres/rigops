@@ -130,6 +130,7 @@ def _janitor_rule(value: Any, path: str) -> None:
 JANITOR_RULE = Type("janitor rule", _janitor_rule)
 WATERMARK = obj(name=STRING, path=STRING, max_files=INT, max_kb=NUMBER, area=STRING)
 CUSTOM_CHECK = obj(name=STRING, command=STRING, warn_exit=INT, fail_exit=INT, timeout_s=NUMBER)
+SESSION_STAMP = obj(task_id=STRING, stamp=STRING, sessions=STRING)
 DISK_FREE = obj(path=STRING, warn_gb=NUMBER, fail_gb=NUMBER)
 CUSTOM_SOURCE = obj(name=STRING, argv=list_of(STRING), timeout_s=NUMBER)
 DERIVED_REPO = one_of(STRING, obj(repo=STRING, paths=list_of(STRING)))
@@ -176,6 +177,13 @@ SPEC: tuple[Key, ...] = (
         "launchd label prefixes tried for a registry item."),
     _k("doctor.kill_grace_s", NUMBER, 5, "Seconds between SIGTERM and SIGKILL for a hung job."),
     _k("doctor.heal_cooldown_h", NUMBER, 12, "Hours a repeat heal of the same job is suppressed."),
+    _k("doctor.stale_slack", open_map(NUMBER), {},
+        "Interval multiplier before a row is stale, by cadence kind (weekly, monthly, quarterly, "
+        "daily, default); absent kinds use 1.5."),
+    _k("doctor.session_stamps", list_of(SESSION_STAMP), [],
+        "Scheduled tasks whose newest session time is written to a stamp file each run."),
+    _k("doctor.backlog_append", BOOL, False,
+        "True appends each proposed backlog line once; an unwritable line fails the run."),
     _k("doctor.checks.custom", list_of(CUSTOM_CHECK), [], "Custom checks judged by exit code."),
     _k("doctor.checks.disk_free", nullable(DISK_FREE), None, "Disk free check; null skips it."),
     _k("doctor.notify_command", STRING, "", "Command run with the report path when a page is due."),
@@ -189,6 +197,8 @@ SPEC: tuple[Key, ...] = (
     _k("doctor.memory.sources", STRINGS, ["~/.claude/projects/*/memory/*.md"],
         "Globs of memory notes to check."),
     _k("doctor.memory.index_max_lines", INT, 150, "Line cap for a memory index."),
+    _k("doctor.memory.index_line_max_chars", INT, 0,
+        "Character cap per memory index line; 0 turns the check off."),
     _k("doctor.memory.index_max_bytes", INT, 20000, "Byte cap for a memory index."),
     _k("doctor.mcp.stdio_allow", STRINGS, [], "stdio MCP server names the mcp check accepts."),
     _k("doctor.pointers.sources", STRINGS, UNSET,
