@@ -102,11 +102,7 @@ def _session_start_line() -> str:
     record = _read_gates(path)
     if record is None:
         return f"rigops: gate state unreadable at {core.short(path)} (run rigops doctor)"
-    try:
-        cfg = core.load_config()
-    except RigopsError:
-        cfg = {}
-    return _stale_line(record, cfg)
+    return _stale_line(record, core.load_config())
 
 
 def _major_minor(version: str):

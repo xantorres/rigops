@@ -329,9 +329,9 @@ class DoctorBacklogRunTests(unittest.TestCase):
         os.chmod(self.tmp / "config.json", 0o600)
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(self._run("--exit-zero")[0], 0)
-        gates = json.loads(core.local_state_path(core.GATES_STATE_NAME).read_text())["gates"]
-        self.assertEqual([(g["kind"], g["status"]) for g in gates], [("config", "fail")])
-        self.assertIn("config load fail", hook._session_start_line())
+        record = json.loads(core.local_state_path(core.GATES_STATE_NAME).read_text())
+        self.assertEqual([(g["kind"], g["status"]) for g in record["gates"]], [("config", "fail")])
+        self.assertIn("config load fail", hook._stale_line(record, {}))
 
     def test_unloadable_config_without_exit_zero_still_errors_and_records(self):
         (self.tmp / "config.json").write_text(
