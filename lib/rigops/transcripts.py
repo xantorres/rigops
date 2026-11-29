@@ -128,6 +128,19 @@ def surface(entrypoint) -> str:
     return tag
 
 
+def agent_type(path) -> str | None:
+    """The subagent type named in the transcript's `.meta.json` sidecar; None for main sessions."""
+    if "/subagents/" not in str(path):
+        return None
+    try:
+        with open(str(path)[:-len(".jsonl")] + ".meta.json", encoding="utf-8") as fh:
+            meta = json.load(fh)
+    except (OSError, ValueError):
+        return "unknown"
+    kind = meta.get("agentType") if isinstance(meta, dict) else None
+    return kind if isinstance(kind, str) and kind else "unknown"
+
+
 def read_lines(path) -> list[str] | None:
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
@@ -150,6 +163,7 @@ def turns_in_file(path, root, since, until, lines, counts=None) -> list[dict]:
     """
     turns = []
     proj = project_label(path, root)
+    agent = agent_type(path)
     entries = {}
     none_key = 0
     entrypoint = None
@@ -236,6 +250,7 @@ def turns_in_file(path, root, since, until, lines, counts=None) -> list[dict]:
                 "output": usage.get("output_tokens") or 0,
                 "tools": entry["tools"],
                 "text_chars": entry["text_chars"],
+                "agent": agent,
             }
         )
     return turns
@@ -269,6 +284,15 @@ def _flatten_tool_result_text(content) -> str:
 DRILL_PROJECT_MARK = "-cache-rig-drill-"
 
 SKIP_PREFIXES = ("<system-reminder", "<command-", "Caveat:", "[Request interrupted")
+
+
+CORRECTION_LINES = 3
+
+
+def _is_correction(text: str, detector) -> bool:
+    """A correction opening any of the first CORRECTION_LINES non-blank lines of a prompt."""
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    return any(detector.is_correction(line) for line in lines[:CORRECTION_LINES])
 
 
 def new_friction() -> dict:
@@ -340,7 +364,7 @@ def friction_in_file(path, root, since, until, lines, acc, headless_projects=(),
                 if not prompted:
                     acc["prompts"] += 1
                     prompted = True
-                if detector.is_correction(text):
+                if _is_correction(text, detector):
                     acc["corrections"] += 1
                     break
 

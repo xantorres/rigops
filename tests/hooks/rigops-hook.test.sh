@@ -52,14 +52,20 @@ for event in session-start user-prompt-submit; do
   esac
 done
 
-check 'rigops on PATH: event and stdin forwarded' "hook session-start: $PAYLOAD" "$WORK/ok:/usr/bin:/bin" "$WORK/home" session-start
+check 'session-start: nothing forwarded, the card owns that line' "" "$WORK/ok:/usr/bin:/bin" "$WORK/home" session-start
 check 'prompt event forwarded' "hook user-prompt-submit: $PAYLOAD" "$WORK/ok:/usr/bin:/bin" "$WORK/home" user-prompt-submit
-check 'rigops only in ~/.local/bin: still found' "hook session-start: $PAYLOAD" "/usr/bin:/bin" "$WORK/local-home" session-start
+check 'rigops only in ~/.local/bin: still found' "hook user-prompt-submit: $PAYLOAD" "/usr/bin:/bin" "$WORK/local-home" user-prompt-submit
 check 'no rigops CLI: silent, exit 0' "" "/usr/bin:/bin" "$WORK/home" session-start
 check 'older CLI exiting 2 with stderr: silent, exit 0' "" "$WORK/fail:/usr/bin:/bin" "$WORK/home" session-start
 
+STALE='stale: doctor gates last recorded 3h ago (rigops doctor --report)'
+mkdir -p "$WORK/stale"
+printf '#!/usr/bin/env bash\necho "%s"\n' "$STALE" >"$WORK/stale/rigops"
+chmod +x "$WORK/stale/rigops"
+check 'plugin session-start never repeats the card stale line' "" "$WORK/stale:/usr/bin:/bin" "$WORK/home" session-start
+
 plugin_version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/plugin/.claude-plugin/plugin.json")"
-check 'plugin version exported to the CLI' "$plugin_version" "$WORK/version:/usr/bin:/bin" "$WORK/home" session-start
+check 'plugin version exported to the CLI' "$plugin_version" "$WORK/version:/usr/bin:/bin" "$WORK/home" user-prompt-submit
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

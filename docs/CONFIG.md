@@ -31,6 +31,7 @@ State directory (where `ledger.jsonl`, `ledger.md`, `interventions.jsonl`, `eval
 | `RIGOPS_CONFIG` | The CLI's config loader (every command) | Overrides the config file path entirely, skipping XDG resolution. |
 | `RIGOPS_STATE_DIR` | The CLI's state helper (every command that touches the ledger or logs) | Overrides the state directory entirely. |
 | `RIGOPS_RUN_DEADLINE_S` | `rigops reap` only | Wall-clock budget in seconds for one reap run across every configured repo (default 3600). Scanning stops at the deadline; whatever's left is picked up next run. |
+| `RIGOPS_PROBES` | `python -m rigops.probes` only | Path to the labelled retrieval probe suite when no path argument is given (default `~/rig/eval/retrieval-probes.json`). The run searches through the `rigops-retrieval` command on `PATH` and exits `1` when a realm's precision at 3 is under the suite's `target_precision` (default 0.8), when a realm has fewer than `min_probes_per_realm` probes, or when a negative probe returns a row from its forbidden realm; `2` when the suite or the search is unusable. Wire it as a `doctor.checks.custom` entry with `fail_exit: 1`. |
 | `RIGOPS_PLUGIN_VERSION` | `rigops hook session-start` only | Set by the plugin's hook script from its own `plugin.json`; not meant to be set by hand. When its major.minor differs from the CLI's, the session line adds a pointer to the upgrade steps. |
 
 `XDG_CONFIG_HOME` and `XDG_STATE_HOME` feed the two resolution formulas above but aren't `RIGOPS_`-prefixed themselves.

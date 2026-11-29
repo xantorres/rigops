@@ -22,7 +22,7 @@ The plugin loader and its strict validator accept `1.0.0rc1`, checked on a temp 
 
 ## Version handshake
 
-`hooks/rigops-hook.sh` exports `RIGOPS_PLUGIN_VERSION`, read from the `plugin.json` beside it, before it calls `rigops hook`. An environment variable is used because an older CLI rejects an unknown flag and the wrapper hides that error. On `session-start` only, the CLI adds one line after its own when the plugin's and the CLI's `major.minor` differ: `rigops: plugin <M.m> and CLI <M.m> differ; upgrade the older one (see docs/INSTALL.md#upgrade)`. Patch and pre-release differences print nothing.
+`hooks/rigops-hook.sh` forwards `user-prompt-submit` only; on `session-start` it exits silently so a host that prints the stale-gates line itself does not show it twice. It exports `RIGOPS_PLUGIN_VERSION`, read from the `plugin.json` beside it, before it calls `rigops hook`. An environment variable is used because an older CLI rejects an unknown flag and the wrapper hides that error. On `session-start` only, the CLI adds one line after its own when the plugin's and the CLI's `major.minor` differ: `rigops: plugin <M.m> and CLI <M.m> differ; upgrade the older one (see docs/INSTALL.md#upgrade)`. Patch and pre-release differences print nothing.
 
 ## Always-loaded bytes
 

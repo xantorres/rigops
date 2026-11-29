@@ -1,5 +1,8 @@
 {
   "version": 1,
+  "metric_defs": {
+    "corrections": 2
+  },
   "date": "2026-08-15",
   "label": "golden",
   "window": {
@@ -53,6 +56,7 @@
   "config_sha": "9f810ada69f8ae01",
   "start_tools": null,
   "start_tool_chars": null,
+  "tool_chars_p50": null,
   "rebuild_eit_pct": 0.0,
   "rebuild_compaction_eit_pct": 0.0,
   "rebuild_quick_eit_pct": 0.0,
