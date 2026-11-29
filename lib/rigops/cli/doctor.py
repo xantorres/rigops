@@ -18,8 +18,8 @@ from rigops import config as rigops_config
 from rigops import core as rigops_core
 from rigops import doctor as config_checks
 from rigops import backlog as rigops_backlog
-from rigops.cli import doctor_gates
-from rigops.cli.doctor_gates import RED
+from rigops import doctor_gates
+from rigops.doctor_gates import RED
 from rigops import fmt, guard_state, launchd, procgroup, state
 from rigops import stamps as session_stamps
 from rigops import notify as rigops_notify
