@@ -236,12 +236,39 @@ def dead_weight(starts: list[dict], calls: Counter, max_per_100: float = 1.0) ->
             "tools": ranked(tools), "groups": ranked(groups)}
 
 
+def group_report(found: list[dict], calls: Counter, calls_recent: Counter) -> list[dict]:
+    """Every tool group loaded at a start or called, with lifetime and recent call counts."""
+    sizes: dict[str, list[int]] = defaultdict(list)
+    group_tools: dict[str, set] = defaultdict(set)
+    for s in found:
+        for g, v in s["groups"].items():
+            sizes[g].append(v["chars"])
+        for name in s["tool_sizes"]:
+            group_tools[tool_group(name)].add(name)
+    life: Counter = Counter()
+    recent: Counter = Counter()
+    for source, into in ((calls, life), (calls_recent, recent)):
+        for name, n in source.items():
+            into[tool_group(name)] += n
+    rows = [
+        {
+            "group": g, "tools": len(group_tools[g]), "starts": len(sizes.get(g, [])),
+            "chars_p50": round(statistics.median(sizes[g])) if sizes.get(g) else 0,
+            "carried": sum(sizes.get(g, [])), "calls": life[g], "calls_recent": recent[g],
+        }
+        for g in set(sizes) | set(life) | set(recent)
+    ]
+    return sorted(rows, key=lambda r: (-r["carried"], r["group"]))
+
+
 def ledger_fields(starts: list[dict]) -> dict:
     """Medians over main-session starts that sent tools; tool-less headless runs swamp them."""
     main = [s for s in starts if not s.get("subagent") and s["tools"]]
     if not main:
-        return {"start_tools": None, "start_tool_chars": None}
+        return {"start_tools": None, "start_tool_chars": None, "tool_chars_p50": None}
+    tool_chars = round(statistics.median(s["tool_chars"] for s in main))
     return {
         "start_tools": round(statistics.median(s["tools"] for s in main)),
-        "start_tool_chars": round(statistics.median(s["tool_chars"] for s in main)),
+        "start_tool_chars": tool_chars,
+        "tool_chars_p50": tool_chars,
     }

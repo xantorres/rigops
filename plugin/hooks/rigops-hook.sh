@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Forwards the hook event and stdin to `rigops hook`; an older CLI without it fails silently.
 # Exports the plugin version so the CLI can say when the two drift apart.
+# session-start stays silent: the context card already prints the stale-gates line.
+[ "${1:-}" = "session-start" ] && exit 0
 RIGOPS_BIN=""
 if command -v rigops >/dev/null 2>&1; then
   RIGOPS_BIN="rigops"

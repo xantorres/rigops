@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROW_VERSION = 1
 REDEFINED_METRICS = {1: frozenset({"corrections", "denials", "denials_headless"})}
+METRIC_DEFS = {"corrections": 2}
 MAX_UNPARSED_PCT = 1
 MIN_TURNS = 20
 CONFIG_SECTIONS = ("ledger", "fixed_tax", "sources", "transcripts_dir")
@@ -42,8 +43,16 @@ def row_version(row: dict) -> int:
     return version if isinstance(version, int) and not isinstance(version, bool) else 0
 
 
+def metric_def(row: dict, metric: str) -> int:
+    defs = row.get("metric_defs")
+    value = defs.get(metric, 1) if isinstance(defs, dict) else 1
+    return value if isinstance(value, int) and not isinstance(value, bool) else 1
+
+
 def comparable(metric: str, old: dict, new: dict) -> bool:
     low, high = sorted((row_version(old), row_version(new)))
+    if metric_def(old, metric) != metric_def(new, metric):
+        return False
     return not any(
         metric in metrics for version, metrics in REDEFINED_METRICS.items() if low < version <= high
     )

@@ -189,6 +189,32 @@ def cmd_dead(args) -> int:
     return 0
 
 
+def cmd_groups(args) -> int:
+    now = dt.datetime.now(dt.timezone.utc)
+    since = transcripts.parse_bound(args.since or "-30d", now)
+    until = transcripts.parse_bound(args.until, now) if args.until else None
+    tdir = rigops_config.expand(args.transcripts_dir) if args.transcripts_dir else None
+    found = starts.collect_starts(None, None, transcripts_dir=tdir, subagents=args.subagents)
+    rows = starts.group_report(
+        found, starts.count_calls(None, None, transcripts_dir=tdir),
+        starts.count_calls(since, until, transcripts_dir=tdir),
+    )
+    if args.json:
+        print(json.dumps({"version": 1, "starts": len(found), "groups": rows}, indent=2))
+        return 0
+    if not rows:
+        print("no tool groups loaded or called in the transcripts")
+        return 0
+    print(f"tool groups over {len(found)} session starts; recent = since "
+          f"{since.astimezone().date().isoformat()}:")
+    print(fmt.table(
+        [[r["group"], str(r["tools"]), str(r["starts"]), _k(r["chars_p50"]),
+          str(r["calls"]), str(r["calls_recent"])] for r in rows],
+        ["group", "tools", "starts", "chars p50", "calls", "calls recent"],
+    ))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="rigops tax", description=cli.COMMANDS["tax"])
     ap.add_argument("--history", action="store_true", help="fixed_tax_b trend across the ledger")
@@ -201,13 +227,17 @@ def main(argv: list[str] | None = None) -> int:
         help="tools and tool groups loaded at session start but rarely or never called",
     )
     ap.add_argument(
+        "--groups", action="store_true",
+        help="every tool group loaded or called: schema size, lifetime calls, calls since --since",
+    )
+    ap.add_argument(
         "--max-per-100", type=float, default=1.0,
         help="with --dead: most calls per 100 loading sessions still counted as dead (default 1)",
     )
     ap.add_argument(
         "--since", default=None,
         help="ISO date, 'today' or '-Nd' (--starts default -7d, unbounded with --session; "
-             "--dead default -30d)",
+             "--dead and --groups default -30d)",
     )
     ap.add_argument("--until", default=None, help="with --starts or --dead: ISO date")
     ap.add_argument("--session", default=None, help="with --starts: one session id (prefix)")
@@ -224,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     cfg = rigops_config.load()
+    if args.groups:
+        return cmd_groups(args)
     if args.dead:
         return cmd_dead(args)
     if args.starts:

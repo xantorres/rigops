@@ -48,7 +48,7 @@ EIT = input + 1.25 * cache_creation + 0.1 * cache_read
 | `main_default_model_pct` (`ledger.jsonl` only) | Share of main-thread EIT on the model family that `settings.json` beside `transcripts_dir` names as `model` at write time, recorded in `default_model`. Empty when settings name no single model (unset, `default`, or a `*plan` alias). |
 | `denials` | Permission-denial tool-result rows across the window's user turns: the built-in denial set plus `ledger.extra_denial_patterns` ([CONFIG.md](CONFIG.md#ledger-correction-and-denial-patterns)). |
 | `denials hl` | Same, restricted to transcript paths matching a `friction.headless_projects` substring - see [CONFIG.md](CONFIG.md#friction). |
-| `corrections` | User text turns whose first line reads as a correction (at most one counted per turn), by the same detector `rigops mine` uses (built-in English set, `ledger.extra_correction_patterns`, minus `ledger.correction_exclude_patterns`). |
+| `corrections` | User text turns where one of the first three non-blank lines reads as a correction (at most one counted per turn), by the same detector `rigops mine` uses; rows record `metric_defs: {"corrections": 2}` and `ledger diff` marks the metric not comparable against rows without it (built-in English set, `ledger.extra_correction_patterns`, minus `ledger.correction_exclude_patterns`). |
 | `tier3 sess` | Main-thread sessions with at least one turn at or above the third `context.nudge_tiers` threshold. |
 | `tool err/100` | `is_error` tool-result rows per 100 main-thread turns (subagent transcripts excluded from the denominator). |
 | `<name> turn-1 p10` | One column per `ledger.watch_projects` entry: turn-1 p10 restricted to sessions whose transcript path (relative to `transcripts_dir`) contains that entry's configured substring. |
@@ -98,22 +98,24 @@ Ad hoc usage report, independent of the ledger (no row is written).
 - `--by {project,model,session,group,surface,day}` - grouping for the top-N breakdown (default `project`). `group` maps each transcript path onto the `ledger.watch_projects` substrings, first match wins, and puts the rest under `other`. `surface` is where the session ran (`desktop`, `cli`, `headless`), from the entrypoint tag its transcript records, the same mapping `rigops tax --starts` uses. `day` lists the last N local days in order.
 - `--top N` - how many groups to show (default `10`).
 - `--dir PATH` - override `transcripts_dir` for this run, either a transcripts root or one project directory.
+- `--by agent` splits turns by subagent type (main sessions as `main`), reading each subagent transcript's `.meta.json`, and adds per-group `eit_by_model`; `--subagents` keeps subagent turns only, and the report's `cheap_eit_pct` then equals the ledger's `subagent_cheap_eit_pct`.
 - `--rebuilds` - cache rebuilds instead of the usage report: main-thread turns where at least 10k tokens of the previous turn's context (input, cache creation and cache read) came back uncached and under half of it was read. Each is classed `compaction` (a compact boundary sat between the turns), `quick` (within 5 minutes of the previous turn, so the short cache lifetime should still hold: a prefix change such as a model, tool-list or system-prompt switch), `idle` (more than an hour later, past the long lifetime) or `other`. Per class: turns, share of main-thread EIT, median gap, how many changed model, harness version or request shape, and the entry types most often found between the two turns. `--top N` lists the costliest rebuilds.
 
 Every group, and the window as a whole, also reports `cost`: input-equivalent tokens at list-price ratios, with cache reads at 0.1x, cache writes at 1.25x (5-minute lifetime) or 2x (1-hour lifetime) and output at 5x, split by usage class (`read`, `write`, `out`, `in`). EIT itself is unchanged.
 
 Each ledger row records `rebuild_eit_pct` (all rebuild turns' share of main-thread EIT) and `rebuild_<class>_eit_pct` per class, and a built-in doctor lever watches the total.
 
-### `rigops tax` / `rigops tax --history` / `rigops tax --starts` / `rigops tax --dead`
+### `rigops tax` / `rigops tax --history` / `rigops tax --starts` / `rigops tax --dead` / `rigops tax --groups`
 
 - `rigops tax` - current `fixed_tax` file-by-file breakdown and total (or a "not configured" / "no matching files" message if empty).
 - `--history` - sparkline plus first/last/delta across every ledger row's `fixed_tax_b`, the regrowth gauge for always-loaded config.
 - `--starts` - what session starts send before the first prompt, read from the request-shape entries transcripts record: per surface (desktop, cli, headless) the start count and median tool count, tool-schema characters and system-prompt characters, then tool groups (`builtin`, or `mcp__<server>` for every server tool) ranked by median characters times starts. A tool's size is `len(json.dumps(tool))`. Window `--since` (default `-7d`) and `--until`; `--subagents` counts subagent transcripts too; `--top N` caps the ranked tables.
 - `--starts --session ID` - one session's start: its surface, totals, every group and the largest tools. The window is unbounded unless `--since` is given.
 - `--dead` - dead weight: tools and tool groups loaded at session start but called at most `--max-per-100` times (default 1) per 100 starts that loaded them, ranked by characters carried (schema size summed over every loading start). Calls are counted across main and subagent transcripts; loads across main starts (`--subagents` adds subagent starts). Window `--since` (default `-30d`) and `--until`. A group row lists a server whose tools all go unused: the candidate to disable or defer.
+- `--groups` - every tool group loaded at a session start or called in a transcript: tools, starts that loaded it, median schema characters, lifetime calls and calls since `--since` (default `-30d`). The lifetime figures read every transcript. A group called but never loaded shows 0 starts.
 - `--json` on any of them.
 
-Each ledger row also records `start_tools` and `start_tool_chars`: medians over the window's main-session starts that sent at least one tool (a headless run with no tools would otherwise drag the median to zero whenever the surface mix shifts). Older rows lack them; transcripts carry request shapes only from the harness version that began writing them.
+Each ledger row also records `start_tools`, `start_tool_chars` and `tool_chars_p50` (the same median under the lever name a `min`/`max` doctor rule watches): medians over the window's main-session starts that sent at least one tool (a headless run with no tools would otherwise drag the median to zero whenever the surface mix shifts). Older rows lack them; transcripts carry request shapes only from the harness version that began writing them.
 
 ## `sources` annotations
 

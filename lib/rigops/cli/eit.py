@@ -11,6 +11,7 @@ from rigops import cli
 from rigops import config as rigops_config
 from rigops import cost
 from rigops import fmt
+from rigops import levers
 from rigops import rebuilds
 from rigops import transcripts
 
@@ -70,6 +71,7 @@ def build_report(turns, by, top_n, groups=None, transcripts_dir=None) -> dict:
         "session": lambda t: t["session"],
         "group": lambda t: group_of(t["path"], groups or {}, transcripts_dir),
         "surface": lambda t: t["surface"],
+        "agent": lambda t: t.get("agent") or "main",
         "day": lambda t: t["ts"].astimezone().date().isoformat(),
     }[by]
     group_eit = defaultdict(float)
@@ -86,6 +88,15 @@ def build_report(turns, by, top_n, groups=None, transcripts_dir=None) -> dict:
         {"key": k, "eit": v, "turns": len(group_members[k]), **_cost(group_members[k])}
         for k, v in top_groups
     ]
+    if by == "agent":
+        for g in top_groups:
+            by_family = defaultdict(float)
+            for t in group_members[g["key"]]:
+                by_family[levers.model_family(t["model"])] += transcripts.eit(t)
+            g["eit_by_model"] = dict(sorted(by_family.items()))
+    cheap_eit = sum(
+        e for t, e in zip(turns, eits) if levers.model_family(t["model"]) in levers.CHEAP_MODELS
+    )
 
     return {
         "turns": n,
@@ -99,6 +110,7 @@ def build_report(turns, by, top_n, groups=None, transcripts_dir=None) -> dict:
         "ctx_max": max_ctx,
         "eit_share_over_300k_pct": share_over_300k,
         "top_tools": top_tools,
+        "cheap_eit_pct": round(cheap_eit / total_eit * 100, 1) if total_eit else None,
         **_cost(turns),
         "by": by,
         "top_groups": top_groups,
@@ -112,6 +124,10 @@ def _split_str(r) -> str:
         f"read {p['cache_read']:.0f}% write {p['cache_write']:.0f}%"
         f" out {p['output']:.0f}% in {p['input']:.0f}%"
     )
+
+
+def _models_str(eit_by_model: dict) -> str:
+    return ", ".join(f"{fam} {eit:,.0f}" for fam, eit in eit_by_model.items())
 
 
 def print_human(r) -> None:
@@ -139,6 +155,7 @@ def print_human(r) -> None:
             f"  {g['key']}: EIT={g['eit']:,.0f} turns={g['turns']:,}"
             f" cost={g['cost']:,.0f} ({g['cost'] / r['cost'] * 100 if r['cost'] else 0:.1f}%)"
             f"  {_split_str(g)}"
+            + (f"  models: {_models_str(g['eit_by_model'])}" if "eit_by_model" in g else "")
         )
     print("\n".join(out))
 
@@ -172,14 +189,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--since", default="-7d", help="ISO date/time, 'today', or '-Nd'")
     parser.add_argument("--until", default=None, help="ISO date/time")
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--by", choices=["project", "model", "session", "group", "surface", "day"],
+    parser.add_argument("--by", choices=["project", "model", "session", "group", "surface", "day", "agent"],
                         default="project",
                         help="group: ledger.watch_projects substrings, unmatched turns as other; "
-                             "surface: desktop, cli or headless; day: last N local days in order")
+                             "surface: desktop, cli or headless; day: last N local days in order; "
+                             "agent: subagent type, main sessions as main")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument(
         "--rebuilds", action="store_true",
         help="main-thread turns that re-created a cached prefix, classed by cause",
+    )
+    parser.add_argument(
+        "--subagents", action="store_true",
+        help="count subagent transcripts only (the share behind the ledger's subagent_cheap_eit_pct)",
     )
     parser.add_argument(
         "--dir", dest="transcripts_dir", default=None,
@@ -209,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     turns = transcripts.collect_turns(since, until, transcripts_dir=transcripts_dir)
+    if args.subagents:
+        turns = [t for t in turns if t.get("agent")]
     groups = rigops_config.get(rigops_config.load(), "ledger.watch_projects", {}) or {}
     report = build_report(turns, args.by, args.top, groups, transcripts_dir)
     report["window"] = {

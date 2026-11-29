@@ -101,6 +101,7 @@ Read the payload for what went wrong and the exit code for whether it passed.
 | `rigops tax --history --json` | `version`, `rows` (each `date`, `fixed_tax_b`), `skipped` |
 | `rigops tax --starts --json` | `version`, `starts`, `surfaces`, `groups` |
 | `rigops tax --starts --session <id> --json` | `version`, `rows` |
+| `rigops tax --groups --json` | `version`, `starts`, `groups` |
 | `rigops tax --dead --json` | `version`, `starts`, `max_per_100`, `tools`, `groups` |
 | `rigops reap --json` | `version`, `generated`, `repos`, `orphan_daemons`, `process_observation_ok`; `--procs-only` adds `dev_servers`, `skipped_owned`, `kills`, `deadline_hit` (experimental, always present there, empty when observation fails) and leaves `repos` empty |
 | `rigops janitor --json` | `version`, `rules`, `total_deleted`, `watermarks`, `apply` |
@@ -194,6 +195,7 @@ The config file is `RIGOPS_CONFIG`, or `${XDG_CONFIG_HOME:-~/.config}/rigops/con
 | `RIGOPS_STATE_DIR` | State directory. |
 | `XDG_CONFIG_HOME` | Base for the config file when `RIGOPS_CONFIG` is unset, and for the registry when `doctor.registry` is unset. |
 | `XDG_STATE_HOME` | Base for the state directory when `RIGOPS_STATE_DIR` is unset, and always for the gate record, the nudge state and cron logs. |
+| `RIGOPS_PROBES` | Path to the retrieval probe suite for `python -m rigops.probes` when no path argument is given. |
 | `RIGOPS_PLUGIN_VERSION` | Set by the plugin's hook script. `session-start` warns when its major.minor differs from the CLI's. |
 | `RIGOPS_RUN_DEADLINE_S` | Seconds `reap`, including `reap --procs-only`, may run before it stops, default `3600`. A value that is not an integer means `3600`. |
 | The name given to `--api-key-env` or `eval.api_key_env` | Bearer token for `eval run`. |

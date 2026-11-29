@@ -49,8 +49,8 @@ always-loaded config bytes named in `fixed_tax.paths`/`fixed_tax.globs`, the reg
 gauge for the per-session fixed context cost.
 Denials, denials hl, corrections, tier3 sess, and tool err/100 track interaction friction:
 permission denials (all vs. headless-run only), user self-corrections, sessions that crossed
-the third context-nudge tier, and tool-result errors per 100 turns; the correction pattern
-only anchors the first line of a message, so corrections voiced mid-sentence go uncounted.
+the third context-nudge tier, and tool-result errors per 100 turns; a correction counts when
+it opens any of the first three non-blank lines of a message; one later goes uncounted.
 Machine form of the same rows: `ledger.jsonl`. Re-run with `--show` to print this table.
 
 """
@@ -202,6 +202,7 @@ def build_row(at: dt.date, label: str, cfg=None, transcripts_dir=None) -> dict:
 
     row = {
         "version": ledger_row.ROW_VERSION,
+        "metric_defs": dict(ledger_row.METRIC_DEFS),
         "date": at.isoformat(),
         "label": label,
         "window": {

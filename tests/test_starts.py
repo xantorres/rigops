@@ -120,7 +120,8 @@ class CollectStartsTests(unittest.TestCase):
                                           subagents=True)
         fields = starts.ledger_fields(found)
         self.assertEqual(fields["start_tools"], 3)
-        self.assertEqual(starts.ledger_fields([]), {"start_tools": None, "start_tool_chars": None})
+        self.assertEqual(starts.ledger_fields([]), {
+            "start_tools": None, "start_tool_chars": None, "tool_chars_p50": None})
 
     def test_build_row_records_the_start_medians(self):
         with tempfile.TemporaryDirectory() as tmp:
