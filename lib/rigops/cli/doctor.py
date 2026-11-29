@@ -18,6 +18,7 @@ from rigops import config as rigops_config
 from rigops import core as rigops_core
 from rigops import doctor as config_checks
 from rigops import backlog as rigops_backlog
+from rigops.errors import RigopsError
 from rigops import fmt, guard_state, launchd, procgroup, state
 from rigops import stamps as session_stamps
 from rigops import notify as rigops_notify
@@ -324,6 +325,18 @@ def _config_gate_entries(findings: list) -> list:
     ]
 
 
+def _record_config_error(exc: Exception) -> None:
+    """A config that will not load must still leave a red gate for the session card."""
+    ts = datetime.now(timezone.utc).strftime(rigops_core.UTC_STAMP)
+    gates_path = rigops_core.local_state_path(rigops_core.GATES_STATE_NAME)
+    gate = {"kind": "config", "name": "load", "detail": str(exc), "status": "fail"}
+    try:
+        gates = _with_since([gate], _load_json(gates_path, None), ts)
+        _save_json(gates_path, {"version": 1, "ts": ts, "gates": gates})
+    except OSError as err:
+        print(f"warning: gates record not written: {err}", file=sys.stderr)
+
+
 def _with_since(gates: list, previous, ts: str) -> list:
     """A gate keeps its first ts while it stays in the record at the same red-or-not level."""
     known = {}
@@ -397,7 +410,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.staged and not args.config_only:
         ap.error("--staged applies to the config checks only: add --config-only")
 
-    cfg = rigops_config.load()
+    try:
+        cfg = rigops_config.load()
+    except RigopsError as exc:
+        if not args.config_only:
+            _record_config_error(exc)
+        if args.exit_zero:
+            print(f"error: {exc}", file=sys.stderr)
+            return 0
+        raise
 
     if args.config_only:
         return report_config_checks(cfg, args)

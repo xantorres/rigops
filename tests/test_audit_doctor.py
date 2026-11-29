@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from unittest import mock
 
-from rigops import backlog, config_spec, core, launchd, registry, stamps
+from rigops import backlog, config_spec, core, hook, launchd, registry, stamps
 from rigops.cadence import deadline_findings, slack_for
 from rigops.cli import doctor
 from rigops.doctor import check_agents, check_budget, check_memory
@@ -322,6 +322,24 @@ class DoctorBacklogRunTests(unittest.TestCase):
         with mock.patch.object(doctor.session_stamps, "write_task_stamps") as write:
             self._run()
         write.assert_called_once_with(stamps_cfg)
+
+    def test_unloadable_config_still_records_a_failing_gate_the_card_shows(self):
+        (self.tmp / "config.json").write_text(
+            json.dumps({"include": [str(self.tmp / "gone.json")]}))
+        os.chmod(self.tmp / "config.json", 0o600)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self._run("--exit-zero")[0], 0)
+        gates = json.loads(core.local_state_path(core.GATES_STATE_NAME).read_text())["gates"]
+        self.assertEqual([(g["kind"], g["status"]) for g in gates], [("config", "fail")])
+        self.assertIn("config load fail", hook._session_start_line())
+
+    def test_unloadable_config_without_exit_zero_still_errors_and_records(self):
+        (self.tmp / "config.json").write_text(
+            json.dumps({"include": [str(self.tmp / "gone.json")]}))
+        os.chmod(self.tmp / "config.json", 0o600)
+        with self.assertRaises(RigopsError):
+            self._run()
+        self.assertTrue(core.local_state_path(core.GATES_STATE_NAME).exists())
 
     def test_report_leaves_manual_rows_out_of_the_not_judged_line(self):
         self._config()
