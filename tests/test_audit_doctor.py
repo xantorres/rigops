@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import signal
 import tempfile
 import time
 import unittest
@@ -514,6 +515,44 @@ class AgentBashTests(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("source outside ~/rig: ", found[0].symptom)
         self.assertIn(outside.name, found[0].symptom)
+
+    def _guarded(self, seconds=3):
+        def fired(signum, frame):
+            raise AssertionError("check blocked on the header source")
+        old = signal.signal(signal.SIGALRM, fired)
+        self.addCleanup(signal.signal, signal.SIGALRM, old)
+        signal.alarm(seconds)
+        self.addCleanup(signal.alarm, 0)
+
+    def test_fifo_source_is_named_and_never_opened(self):
+        self._guarded()
+        found = self._rendered(
+            "<!-- rendered by rigops render from ~/rig/agents/a.md; edit -->",
+            lambda d: os.mkfifo(d / "a.md"))
+        self.assertEqual(len(found), 1)
+        self.assertIn("source is not a regular file: ", found[0].symptom)
+
+    def test_nul_in_header_path_is_named_not_raised(self):
+        found = self._rendered("<!-- rendered by rigops render from ~/rig/a\x00b.md; edit -->")
+        self.assertEqual(len(found), 1)
+        self.assertIn("source unreadable: ", found[0].symptom)
+
+    def test_broken_header_without_a_read_only_claim_is_quiet(self):
+        for header in ("<!-- rendered by rigops render from ~/rig/a\x00b.md; edit -->",
+                       "<!-- rendered by rigops render from ~/rig/agents/a.md; edit -->"):
+            tmp = tempfile.TemporaryDirectory()
+            self.addCleanup(tmp.cleanup)
+            home = Path(tmp.name).resolve()
+            (home / "rig" / "agents").mkdir(parents=True)
+            os.mkfifo(home / "rig" / "agents" / "a.md")
+            agents = home / ".claude" / "agents"
+            agents.mkdir(parents=True)
+            (agents / "a.md").write_text(
+                f"---\nname: a\ndescription: Triage.\ntools: Read, Bash\n---\n{header}\nTriages.\n")
+            self._guarded()
+            with (mock.patch.dict(os.environ, {"HOME": str(home)}),
+                  mock.patch.object(core, "CLAUDE_DIR", home / ".claude")):
+                self.assertEqual(check_agents.run({}), [])
 
     def test_header_text_in_the_body_is_not_a_header(self):
         found = self._rendered(

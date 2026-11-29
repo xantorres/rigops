@@ -101,10 +101,12 @@ def _source_reason(raw: str) -> tuple:
             return "", f"source outside {RIG_ROOT}: {path}"
         if resolved.is_dir():
             return "", f"source is a directory: {path}"
+        if resolved.exists() and not resolved.is_file():
+            return "", f"source is not a regular file: {path}"
         source, _ = core.parse_frontmatter(core.read_text(resolved))
     except FileNotFoundError:
         return "", f"source missing: {path}"
-    except OSError:
+    except (OSError, ValueError):
         return "", f"source unreadable: {path}"
     return str(source.get("bash_reason", "")).strip(), ""
 
@@ -131,7 +133,9 @@ def run(cfg):
         name = fields.get("name", agent_file.stem)
         claims = _claims_read_only(prose)
         tools = fields.get("tools", "(all)")
-        reason, problem = _bash_reason(fields, body)
+        reason, problem = ("", "")
+        if claims and _grants_bash(fields):
+            reason, problem = _bash_reason(fields, body)
         if claims and _grants_bash(fields) and not reason:
             detail = f"; bash_reason {problem}" if problem else ""
             findings.append(core.Finding(
