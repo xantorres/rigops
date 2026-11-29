@@ -15,10 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `doctor` warns on a `deadline YYYY-MM-DD` cadence that has passed, and `doctor.backlog_append` appends each finding's proposed backlog line once.
 - `doctor.memory.index_line_max_chars` caps the length of a memory index line (`0` is off).
 - The `agents` check flags a read-only agent that grants Bash with no `bash_reason:` line.
+- Registry rows take an optional `evidence_file`, used as `health` when `health` is `-` or blank.
+- `include` in the config file merges other config files: lists concatenate, nested objects merge, a differing scalar or a missing file is an error. Install this build before a live config uses it: an older loader ignores the key.
+- `eit --by agent` and `eit --subagents` split EIT per agent type; `tax --groups` lists every loaded or called tool group.
+- Ledger rows carry `tool_chars_p50` (built-in doctor floor `1000`, ceiling `60000`) and `metric_defs`, so `ledger diff` does not compare a metric across a changed definition.
+- `python -m rigops.probes` runs the retrieval probes from a spec file (`RIGOPS_PROBES`), for use as a doctor custom check.
 
 ### Changed
 
 - The "not judged" line of `doctor --report` skips rows with `trigger: manual`.
+- The plugin `session-start` hook prints nothing.
+- The correction counter reads the first three non-blank lines of a user message.
 
 ## [1.0.0rc3] - 2026-11-28
 
