@@ -518,7 +518,7 @@ class AgentBashTests(unittest.TestCase):
     def test_header_text_in_the_body_is_not_a_header(self):
         found = self._rendered(
             "plain line", self._write_source,
-            body_extra="rendered by x from ~/rig/agents/a.md; later\n")
+            body_extra="<!-- rendered by x from ~/rig/agents/a.md; later -->\n")
         self.assertEqual(len(found), 1)
 
     def test_rendered_frontmatter_reason_still_clears_a_bad_source(self):
