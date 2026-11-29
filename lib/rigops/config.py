@@ -9,6 +9,7 @@ from rigops import config_spec
 from rigops.errors import RigopsError
 
 DEFAULTS = config_spec.DEFAULTS
+UNNAMED_CUSTOM_CHECK = "custom"
 
 
 def config_path() -> Path:
@@ -96,14 +97,17 @@ def _claim_check_names(owners: dict, path: Path, overlay: dict) -> None:
     checks = doctor.get("checks") if isinstance(doctor, dict) else None
     custom = checks.get("custom") if isinstance(checks, dict) else None
     for entry in custom if isinstance(custom, list) else []:
-        name = entry.get("name") if isinstance(entry, dict) else None
-        if not isinstance(name, str):
+        if not isinstance(entry, dict):
             continue
-        if name in owners:
+        name = entry.get("name")
+        if not isinstance(name, str):
+            name = UNNAMED_CUSTOM_CHECK
+        key = name.strip().casefold()
+        if key in owners:
             raise RigopsError(
                 f"config conflict on custom check {name!r}: "
-                f"{owners[name]} and {path} both define it")
-        owners[name] = path
+                f"{owners[key]} and {path} both define it")
+        owners[key] = path
 
 
 def _with_includes(cfg_path: Path, overlay: dict) -> dict:

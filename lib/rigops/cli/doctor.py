@@ -90,7 +90,7 @@ def _first_stdout_line(text: str) -> str:
 
 
 def run_custom_check(check_cfg: dict) -> dict:
-    name = check_cfg.get("name", "custom")
+    name = check_cfg.get("name", rigops_config.UNNAMED_CUSTOM_CHECK)
     command = check_cfg.get("command", "")
     timeout_s = check_cfg.get("timeout_s", 10)
     warn_exit = check_cfg.get("warn_exit")

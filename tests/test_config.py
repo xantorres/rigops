@@ -212,6 +212,35 @@ class IncludeTests(unittest.TestCase):
         self.assertIn("a.json", str(ctx.exception))
         self.assertIn("b.json", str(ctx.exception))
 
+    def test_custom_check_names_differing_by_case_or_space_conflict(self):
+        inc = self.write("inc.json", self._custom("A "))
+        main = self.write("main.json", {"include": [str(inc)], **self._custom("a")})
+        with self.assertRaises(RigopsError) as ctx:
+            config.load(main)
+        msg = str(ctx.exception)
+        self.assertIn("'A '", msg)
+        self.assertIn(str(main), msg)
+        self.assertIn(str(inc), msg)
+
+    def test_two_unnamed_custom_checks_conflict(self):
+        inc = self.write("inc.json", {"doctor": {"checks": {"custom": [{"command": "true"}]}}})
+        main = self.write("main.json", {
+            "include": [str(inc)],
+            "doctor": {"checks": {"custom": [{"command": "true"}]}},
+        })
+        with self.assertRaises(RigopsError) as ctx:
+            config.load(main)
+        self.assertIn(str(main), str(ctx.exception))
+        self.assertIn(str(inc), str(ctx.exception))
+
+    def test_one_unnamed_and_one_named_custom_check_load_together(self):
+        inc = self.write("inc.json", self._custom("other"))
+        main = self.write("main.json", {
+            "include": [str(inc)],
+            "doctor": {"checks": {"custom": [{"command": "true"}]}},
+        })
+        self.assertEqual(len(config.load(main)["doctor"]["checks"]["custom"]), 2)
+
     def test_unique_custom_check_names_load_together(self):
         inc = self.write("inc.json", self._custom("y", "z"))
         main = self.write("main.json", {"include": [str(inc)], **self._custom("x")})
