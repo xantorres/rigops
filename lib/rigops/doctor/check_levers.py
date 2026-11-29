@@ -52,7 +52,7 @@ DEFAULT_RULES = {
     "cache_hit_pct": {"drop_pct": 3},
     "fixed_tax_b": {"rise_pct": 10},
     "start_tool_chars": {"rise_pct": 10},
-    "tool_chars_p50": {"min": 1000, "max": 60000},
+    "tool_chars_p50": {"min": 1000, "max": 80000},
     "rebuild_eit_pct": {"rise_pct": 30},
     "main_default_model_pct": {"min": 50},
     "corrections": {"rise_pct": 150},

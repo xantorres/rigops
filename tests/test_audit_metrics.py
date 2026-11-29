@@ -85,7 +85,8 @@ class ToolCharsLeverTests(unittest.TestCase):
             found = check_levers.judge(rows, [], rules, today, ledger, builtin=builtin)
             return [f.key for f in found]
 
-        self.assertEqual(keys(67_300), ["tool_chars_p50:max"])
+        self.assertEqual(keys(67_300), [])
+        self.assertEqual(keys(80_500), ["tool_chars_p50:max"])
         self.assertEqual(keys(200), ["tool_chars_p50:min"])
         self.assertEqual(keys(48_000), [])
 

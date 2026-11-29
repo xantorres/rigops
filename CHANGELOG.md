@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Registry rows take an optional `evidence_file`, used as `health` when `health` is `-` or blank.
 - `include` in the config file merges other config files: lists concatenate, nested objects merge, a differing scalar or a missing file is an error. Install this build before a live config uses it: an older loader ignores the key.
 - `eit --by agent` and `eit --subagents` split EIT per agent type; `tax --groups` lists every loaded or called tool group.
-- Ledger rows carry `tool_chars_p50` (built-in doctor floor `1000`, ceiling `60000`) and `metric_defs`, so `ledger diff` does not compare a metric across a changed definition.
+- Ledger rows carry `tool_chars_p50` (built-in doctor floor `1000`, ceiling `80000`) and `metric_defs`, so `ledger diff` does not compare a metric across a changed definition.
 - `python -m rigops.probes` runs the retrieval probes from a spec file (`RIGOPS_PROBES`), for use as a doctor custom check.
 
 ### Changed
