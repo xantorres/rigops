@@ -30,6 +30,7 @@ SCOPED_RE = re.compile(
     r"\b(?:shell|bash|git|gh|sql|database|db|api|mcp|network|access)\b\W+(?:is\s+)?read-only\b",
     re.IGNORECASE,
 )
+RIG_ROOT = "~/rig"
 RENDERED_RE = re.compile(r"rendered by .*? from (\S+?);")
 ASIDE_RE = re.compile(r"\([^()]*\)")
 FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
@@ -78,18 +79,45 @@ def _grants_bash(fields: dict) -> bool:
     return any(str(t).strip().lower().startswith("bash") for t in tools or [])
 
 
-def _bash_reason(fields: dict, body: str) -> str:
+def _header_source(body: str):
+    for line in body.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if not line.startswith("<!--"):
+            return None
+        match = RENDERED_RE.search(line)
+        if match:
+            return match.group(1)
+    return None
+
+
+def _source_reason(raw: str) -> tuple:
+    path = Path(os.path.expanduser(raw))
+    root = Path(os.path.expanduser(RIG_ROOT)).resolve()
+    try:
+        resolved = path.resolve()
+        if not resolved.is_relative_to(root):
+            return "", f"source outside {RIG_ROOT}: {path}"
+        if resolved.is_dir():
+            return "", f"source is a directory: {path}"
+        source, _ = core.parse_frontmatter(core.read_text(resolved))
+    except FileNotFoundError:
+        return "", f"source missing: {path}"
+    except OSError:
+        return "", f"source unreadable: {path}"
+    return str(source.get("bash_reason", "")).strip(), ""
+
+
+def _bash_reason(fields: dict, body: str) -> tuple:
     """The renderer drops unknown keys, so the reason lives in the source the header names."""
-    match = RENDERED_RE.search(body)
-    if match:
-        try:
-            source, _ = core.parse_frontmatter(core.read_text(
-                Path(os.path.expanduser(match.group(1)))))
-        except OSError:
-            source = {}
-        if source.get("bash_reason"):
-            return str(source["bash_reason"]).strip()
-    return str(fields.get("bash_reason", "")).strip()
+    problem = ""
+    raw = _header_source(body)
+    if raw:
+        reason, problem = _source_reason(raw)
+        if reason:
+            return reason, ""
+    return str(fields.get("bash_reason", "")).strip(), problem
 
 
 def run(cfg):
@@ -103,10 +131,12 @@ def run(cfg):
         name = fields.get("name", agent_file.stem)
         claims = _claims_read_only(prose)
         tools = fields.get("tools", "(all)")
-        if claims and _grants_bash(fields) and not _bash_reason(fields, body):
+        reason, problem = _bash_reason(fields, body)
+        if claims and _grants_bash(fields) and not reason:
+            detail = f"; bash_reason {problem}" if problem else ""
             findings.append(core.Finding(
                 check=CHECK, area=AREA, key=f"read_only_bash:{name}",
-                symptom=f"{name}: claims read-only but grants bash (tools={tools})",
+                symptom=f"{name}: claims read-only but grants bash (tools={tools}{detail})",
                 evidence=str(agent_file),
                 fix="drop `bash` from tools, or state why in a `bash_reason:` frontmatter line",
             ))

@@ -418,23 +418,79 @@ class AgentBashTests(unittest.TestCase):
             self.assertTrue(f.evidence.endswith("a.md"), f.evidence)
             self.assertIn("tools=", f.symptom)
 
-    def test_reason_is_read_from_the_source_a_rendered_file_names(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            src = Path(tmp) / "src.md"
-            src.write_text("---\nname: a\nbash_reason: runs the tests\ntools: [read, shell]\n---\n")
-            agents = Path(tmp) / "claude" / "agents"
-            agents.mkdir(parents=True)
-            rendered = (
-                "---\nname: a\ndescription: Triage.\ntools: Read, Bash\n---\n"
-                f"<!-- rendered by rigops render from {src}; edit the source -->\nRead-only.\n")
-            (agents / "a.md").write_text(rendered)
-            with mock.patch.object(core, "CLAUDE_DIR", Path(tmp) / "claude"):
-                self.assertEqual(check_agents.run({}), [])
-            src.write_text("---\nname: a\ntools: [read, shell]\n---\n")
-            with mock.patch.object(core, "CLAUDE_DIR", Path(tmp) / "claude"):
-                self.assertEqual(len(check_agents.run({})), 1)
+    def _rendered(self, header_line, source=None, body_extra=""):
+        """Run the check on one rendered agent under a temp HOME holding ~/rig."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name).resolve()
+        (home / "rig" / "agents").mkdir(parents=True)
+        if source is not None:
+            source(home / "rig" / "agents")
+        agents = home / ".claude" / "agents"
+        agents.mkdir(parents=True)
+        (agents / "a.md").write_text(
+            "---\nname: a\ndescription: Triage.\ntools: Read, Bash\n---\n"
+            f"{header_line.format(home=home)}\nRead-only.\n{body_extra}")
+        with (mock.patch.dict(os.environ, {"HOME": str(home)}),
+              mock.patch.object(core, "CLAUDE_DIR", home / ".claude")):
+            return check_agents.run({})
 
-    def test_unreadable_source_falls_back_to_the_rendered_file(self):
+    @staticmethod
+    def _write_source(directory, text="---\nname: a\nbash_reason: runs the tests\n---\n"):
+        (directory / "a.md").write_text(text)
+
+    def test_tilde_header_resolves_under_home(self):
+        header = "<!-- rendered by rigops render from ~/rig/agents/a.md; edit the source -->"
+        self.assertEqual(self._rendered(header, self._write_source), [])
+
+    def test_absolute_header_inside_the_root_is_read(self):
+        header = "<!-- rendered by rigops render from {home}/rig/agents/a.md; edit -->"
+        self.assertEqual(self._rendered(header, self._write_source), [])
+
+    def test_source_without_a_reason_still_fails(self):
+        header = "<!-- rendered by rigops render from ~/rig/agents/a.md; edit -->"
+        found = self._rendered(header, lambda d: self._write_source(d, "---\nname: a\n---\n"))
+        self.assertEqual(len(found), 1)
+
+    def test_missing_source_is_named_in_the_finding(self):
+        found = self._rendered("<!-- rendered by rigops render from ~/rig/agents/a.md; edit -->")
+        self.assertEqual(len(found), 1)
+        self.assertIn("source missing: ", found[0].symptom)
+        self.assertIn("/rig/agents/a.md", found[0].symptom)
+
+    def test_unreadable_source_is_named_in_the_finding(self):
+        def locked(directory):
+            self._write_source(directory)
+            os.chmod(directory / "a.md", 0o000)
+            self.addCleanup(os.chmod, directory / "a.md", 0o600)
+        found = self._rendered(
+            "<!-- rendered by rigops render from ~/rig/agents/a.md; edit -->", locked)
+        self.assertEqual(len(found), 1)
+        self.assertIn("source unreadable: ", found[0].symptom)
+
+    def test_directory_source_is_named_in_the_finding(self):
+        found = self._rendered(
+            "<!-- rendered by rigops render from ~/rig/agents; edit -->", self._write_source)
+        self.assertEqual(len(found), 1)
+        self.assertIn("source is a directory: ", found[0].symptom)
+
+    def test_source_outside_the_rig_root_is_refused(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        (Path(outside.name) / "a.md").write_text("---\nbash_reason: sneaky\n---\n")
+        found = self._rendered(
+            f"<!-- rendered by rigops render from {outside.name}/a.md; edit -->")
+        self.assertEqual(len(found), 1)
+        self.assertIn("source outside ~/rig: ", found[0].symptom)
+        self.assertIn(outside.name, found[0].symptom)
+
+    def test_header_text_in_the_body_is_not_a_header(self):
+        found = self._rendered(
+            "plain line", self._write_source,
+            body_extra="rendered by x from ~/rig/agents/a.md; later\n")
+        self.assertEqual(len(found), 1)
+
+    def test_rendered_frontmatter_reason_still_clears_a_bad_source(self):
         found = self._run(
             "---\nname: a\ndescription: Triage.\ntools: Read, Bash\nbash_reason: runs tests\n---\n"
             "<!-- rendered by rigops render from /nonexistent/a.md; edit -->\nRead-only.\n")
