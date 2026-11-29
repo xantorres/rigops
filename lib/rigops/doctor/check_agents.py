@@ -102,17 +102,18 @@ def run(cfg):
         prose = f"{fields.get('description', '')}\n{body}"
         name = fields.get("name", agent_file.stem)
         claims = _claims_read_only(prose)
+        tools = fields.get("tools", "(all)")
         if claims and _grants_bash(fields) and not _bash_reason(fields, body):
             findings.append(core.Finding(
                 check=CHECK, area=AREA, key=f"read_only_bash:{name}",
-                symptom=f"{name}: claims read-only but grants bash (tools={fields.get('tools', '(all)')})",
+                symptom=f"{name}: claims read-only but grants bash (tools={tools})",
                 evidence=str(agent_file),
                 fix="drop `bash` from tools, or state why in a `bash_reason:` frontmatter line",
             ))
         if _grants_edit(fields) and claims:
             findings.append(core.Finding(
                 check=CHECK, area=AREA, key=f"read_only_edit:{name}",
-                symptom=f"{name}: claims read-only but grants edit (tools={fields.get('tools', '(all)')})",
+                symptom=f"{name}: claims read-only but grants edit (tools={tools})",
                 evidence=str(agent_file),
                 fix="drop `edit` from tools, or remove the read-only claim from the prose",
             ))

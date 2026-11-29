@@ -437,7 +437,7 @@ class AgentBashTests(unittest.TestCase):
     def test_unreadable_source_falls_back_to_the_rendered_file(self):
         found = self._run(
             "---\nname: a\ndescription: Triage.\ntools: Read, Bash\nbash_reason: runs tests\n---\n"
-            "<!-- rendered by rigops render from /nonexistent/a.md; edit the source -->\nRead-only.\n")
+            "<!-- rendered by rigops render from /nonexistent/a.md; edit -->\nRead-only.\n")
         self.assertEqual(found, [])
 
     def test_staged_filter_matches_the_bash_finding(self):
