@@ -10,7 +10,9 @@ statement about that tool rather than about the agent.
 
 from __future__ import annotations
 
+import os
 import re
+from pathlib import Path
 
 from rigops import core
 
@@ -28,6 +30,7 @@ SCOPED_RE = re.compile(
     r"\b(?:shell|bash|git|gh|sql|database|db|api|mcp|network|access)\b\W+(?:is\s+)?read-only\b",
     re.IGNORECASE,
 )
+RENDERED_RE = re.compile(r"rendered by .*? from (\S+?);")
 ASIDE_RE = re.compile(r"\([^()]*\)")
 FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n")
@@ -67,10 +70,26 @@ def _grants_edit(fields: dict) -> bool:
 
 
 def _grants_bash(fields: dict) -> bool:
-    tools = fields.get("tools")
+    if "tools" not in fields:
+        return True
+    tools = fields["tools"]
     if isinstance(tools, str):
         tools = tools.split(",")
     return any(str(t).strip().lower().startswith("bash") for t in tools or [])
+
+
+def _bash_reason(fields: dict, body: str) -> str:
+    """The renderer drops unknown keys, so the reason lives in the source the header names."""
+    match = RENDERED_RE.search(body)
+    if match:
+        try:
+            source, _ = core.parse_frontmatter(core.read_text(
+                Path(os.path.expanduser(match.group(1)))))
+        except OSError:
+            source = {}
+        if source.get("bash_reason"):
+            return str(source["bash_reason"]).strip()
+    return str(fields.get("bash_reason", "")).strip()
 
 
 def run(cfg):
@@ -83,18 +102,18 @@ def run(cfg):
         prose = f"{fields.get('description', '')}\n{body}"
         name = fields.get("name", agent_file.stem)
         claims = _claims_read_only(prose)
-        if claims and _grants_bash(fields) and not str(fields.get("bash_reason", "")).strip():
+        if claims and _grants_bash(fields) and not _bash_reason(fields, body):
             findings.append(core.Finding(
                 check=CHECK, area=AREA, key=f"read_only_bash:{name}",
-                symptom=f"{name}: claims read-only but grants bash",
-                evidence=f"{agent_file} tools={fields.get('tools')}",
+                symptom=f"{name}: claims read-only but grants bash (tools={fields.get('tools', '(all)')})",
+                evidence=str(agent_file),
                 fix="drop `bash` from tools, or state why in a `bash_reason:` frontmatter line",
             ))
         if _grants_edit(fields) and claims:
             findings.append(core.Finding(
                 check=CHECK, area=AREA, key=f"read_only_edit:{name}",
-                symptom=f"{name}: claims read-only but grants edit",
-                evidence=f"{agent_file} tools={fields.get('tools', '(all)')}",
+                symptom=f"{name}: claims read-only but grants edit (tools={fields.get('tools', '(all)')})",
+                evidence=str(agent_file),
                 fix="drop `edit` from tools, or remove the read-only claim from the prose",
             ))
     return findings

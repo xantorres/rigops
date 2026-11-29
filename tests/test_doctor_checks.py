@@ -928,7 +928,7 @@ class CheckAgentsTests(unittest.TestCase):
             "---\nname: liar\ndescription: Triage.\ntools: [read, edit]\n---\n"
             "Read-only. Never edit, never propose fixes.\n"
         ))
-        self.assertEqual([f.symptom for f in findings], ["liar: claims read-only but grants edit"])
+        self.assertEqual([f.key for f in findings], ["read_only_edit:liar"])
 
     def test_read_only_agent_without_edit_yields_no_finding(self):
         findings = self._run(reader=(
@@ -948,7 +948,8 @@ class CheckAgentsTests(unittest.TestCase):
         findings = self._run(open_=(
             "---\nname: open_\ndescription: Anything.\n---\nMust not edit.\n"
         ))
-        self.assertEqual(len(findings), 1)
+        self.assertEqual(
+            sorted(f.key for f in findings), ["read_only_bash:open_", "read_only_edit:open_"])
 
     def test_claim_about_another_agent_or_a_tool_is_not_a_claim(self):
         findings = self._run(worker=(

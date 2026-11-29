@@ -339,7 +339,7 @@ class AgentBashTests(unittest.TestCase):
     def test_read_only_agent_with_bash_and_no_reason_is_rejected(self):
         found = self._run(
             "---\nname: a\ndescription: Triage.\ntools: [read, bash]\n---\nRead-only.\n")
-        self.assertEqual([f.symptom for f in found], ["a: claims read-only but grants bash"])
+        self.assertEqual([f.key for f in found], ["read_only_bash:a"])
 
     def test_scoped_bash_form_is_still_bash(self):
         found = self._run(
@@ -357,6 +357,46 @@ class AgentBashTests(unittest.TestCase):
             "---\nname: a\ndescription: Triage.\ntools: [read]\n---\nRead-only.\n"), [])
         self.assertEqual(self._run(
             "---\nname: a\ndescription: Builds.\ntools: [read, bash]\n---\nRuns builds.\n"), [])
+
+    def test_no_tools_line_grants_bash_to_a_read_only_agent(self):
+        found = self._run("---\nname: a\ndescription: Triage.\n---\nRead-only.\n")
+        self.assertIn("read_only_bash:a", [f.key for f in found])
+
+    def test_evidence_is_a_plain_path_for_the_staged_filter(self):
+        found = self._run(
+            "---\nname: a\ndescription: Triage.\ntools: [read, bash, edit]\n---\nRead-only.\n")
+        self.assertEqual(len(found), 2)
+        for f in found:
+            self.assertTrue(f.evidence.endswith("a.md"), f.evidence)
+            self.assertIn("tools=", f.symptom)
+
+    def test_reason_is_read_from_the_source_a_rendered_file_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src.md"
+            src.write_text("---\nname: a\nbash_reason: runs the tests\ntools: [read, shell]\n---\n")
+            agents = Path(tmp) / "claude" / "agents"
+            agents.mkdir(parents=True)
+            rendered = (
+                "---\nname: a\ndescription: Triage.\ntools: Read, Bash\n---\n"
+                f"<!-- rendered by rigops render from {src}; edit the source -->\nRead-only.\n")
+            (agents / "a.md").write_text(rendered)
+            with mock.patch.object(core, "CLAUDE_DIR", Path(tmp) / "claude"):
+                self.assertEqual(check_agents.run({}), [])
+            src.write_text("---\nname: a\ntools: [read, shell]\n---\n")
+            with mock.patch.object(core, "CLAUDE_DIR", Path(tmp) / "claude"):
+                self.assertEqual(len(check_agents.run({})), 1)
+
+    def test_unreadable_source_falls_back_to_the_rendered_file(self):
+        found = self._run(
+            "---\nname: a\ndescription: Triage.\ntools: Read, Bash\nbash_reason: runs tests\n---\n"
+            "<!-- rendered by rigops render from /nonexistent/a.md; edit the source -->\nRead-only.\n")
+        self.assertEqual(found, [])
+
+    def test_staged_filter_matches_the_bash_finding(self):
+        found = self._run(
+            "---\nname: a\ndescription: Triage.\ntools: [read, bash]\n---\nRead-only.\n")
+        paths = doctor._finding_paths(found[0])
+        self.assertTrue(all(p.endswith("/agents/a.md") for p in paths) and paths)
 
 
 class BudgetMeasuredTests(unittest.TestCase):
