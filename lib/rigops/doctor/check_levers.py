@@ -52,6 +52,7 @@ DEFAULT_RULES = {
     "cache_hit_pct": {"drop_pct": 3},
     "fixed_tax_b": {"rise_pct": 10},
     "start_tool_chars": {"rise_pct": 10},
+    "tool_chars_p50": {"min": 1000, "max": 60000},
     "rebuild_eit_pct": {"rise_pct": 30},
     "main_default_model_pct": {"min": 50},
     "corrections": {"rise_pct": 150},
@@ -61,6 +62,7 @@ DEFAULT_RULES = {
 HINTS = (
     ("turn1_", "`rigops tax --starts` shows what session starts load, per surface and tool group"),
     ("start_tool", "`rigops tax --starts` shows which tool groups session starts load"),
+    ("tool_chars", "`rigops tax --starts` and `--groups` show the tool groups session starts load"),
     ("fixed_tax_b", "`rigops tax` lists the always-loaded files by size"),
     ("eit_per_turn", "`rigops eit --by session` shows which sessions carry the cost"),
     ("cache_hit_pct", "`rigops eit --by session` shows which sessions lost cache reuse"),

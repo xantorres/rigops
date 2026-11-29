@@ -75,6 +75,20 @@ class ToolCharsLeverTests(unittest.TestCase):
         self.assertEqual(keys(200), ["tool_chars_p50:min"])
         self.assertEqual(keys(48_000), [])
 
+    def test_built_in_floor_and_ceiling_need_no_config(self):
+        ledger = Path("/tmp/ledger.jsonl")
+        today = dt.date(2026, 11, 30)
+        rules, builtin = check_levers.effective_rules({})
+
+        def keys(value):
+            rows = [{"date": "2026-11-29", "tool_chars_p50": value}]
+            found = check_levers.judge(rows, [], rules, today, ledger, builtin=builtin)
+            return [f.key for f in found]
+
+        self.assertEqual(keys(67_300), ["tool_chars_p50:max"])
+        self.assertEqual(keys(200), ["tool_chars_p50:min"])
+        self.assertEqual(keys(48_000), [])
+
 
 def _user_line(text: str, ts="2026-09-08T10:00:00Z") -> str:
     return json.dumps({"type": "user", "timestamp": ts, "sessionId": "s",
