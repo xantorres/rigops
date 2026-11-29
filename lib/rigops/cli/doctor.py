@@ -442,7 +442,8 @@ def _fleet_run(args, cfg: dict, items: list) -> int:
     prefixes = rigops_config.get(cfg, "doctor.label_prefix", ["local."])
 
     slack_cfg = rigops_config.get(cfg, "doctor.stale_slack", {})
-    session_stamps.write_task_stamps(rigops_config.get(cfg, "doctor.session_stamps", []) or [])
+    if not args.report:
+        session_stamps.write_task_stamps(rigops_config.get(cfg, "doctor.session_stamps", []) or [])
 
     now = time.time()
     ts = datetime.now(timezone.utc).strftime(rigops_core.UTC_STAMP)

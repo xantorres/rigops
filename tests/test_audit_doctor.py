@@ -296,14 +296,44 @@ class DoctorBacklogRunTests(unittest.TestCase):
         }))
         os.chmod(self.tmp / "config.json", 0o600)
 
-    def _run(self):
+    def _run(self, *flags):
         buf = io.StringIO()
         with (
             contextlib.redirect_stdout(buf),
             mock.patch.object(doctor, "default_supervisor", return_value="none"),
         ):
-            code = doctor.main(["--registry", str(self.registry), "--no-config"])
+            code = doctor.main(["--registry", str(self.registry), "--no-config", *flags])
         return code, buf.getvalue()
+
+    def test_fleet_run_writes_session_stamps_report_and_config_only_do_not(self):
+        self._config()
+        with mock.patch.object(doctor.session_stamps, "write_task_stamps") as write:
+            self._run()
+            self.assertEqual(write.call_count, 1)
+            self._run("--report")
+            self.assertEqual(write.call_count, 1)
+            with contextlib.redirect_stdout(io.StringIO()):
+                doctor.main(["--config-only"])
+            self.assertEqual(write.call_count, 1)
+
+    def test_fleet_run_passes_the_configured_stamps(self):
+        stamps_cfg = [{"task_id": "t", "stamp": "/s", "sessions": "/x/*"}]
+        self._config(session_stamps=stamps_cfg)
+        with mock.patch.object(doctor.session_stamps, "write_task_stamps") as write:
+            self._run()
+        write.assert_called_once_with(stamps_cfg)
+
+    def test_report_leaves_manual_rows_out_of_the_not_judged_line(self):
+        self._config()
+        self.registry.write_text(
+            self.registry.read_text().replace("---\n", "", 1) .rstrip("-\n")
+            + "\n  - id: sched\n    domain: x\n    trigger: launchd.daily\n"
+            "    entry_point: x\n    output: x\n    cadence: daily\n"
+            "    last_verified: 2026-08-01\n    health: -\n    group: G\n---\n")
+        _, out = self._run("--report")
+        line = next((ln for ln in out.splitlines() if ln.startswith("not judged")), "")
+        self.assertIn("sched", line)
+        self.assertNotIn("late", line)
 
     def test_default_never_touches_the_backlog_and_still_warns(self):
         self._config()
