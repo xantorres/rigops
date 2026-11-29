@@ -18,7 +18,8 @@ from rigops import config as rigops_config
 from rigops import core as rigops_core
 from rigops import doctor as config_checks
 from rigops import backlog as rigops_backlog
-from rigops.errors import RigopsError
+from rigops.cli import doctor_gates
+from rigops.cli.doctor_gates import RED
 from rigops import fmt, guard_state, launchd, procgroup, state
 from rigops import stamps as session_stamps
 from rigops import notify as rigops_notify
@@ -197,9 +198,6 @@ def render_report(ts: str, jobs: list, checks: list, heal_log: list, supervisor:
     return "\n".join(lines) + "\n"
 
 
-RED = config_checks.ids.EXIT_1_STATUSES
-
-
 def render_summary(jobs: list, checks: list, findings: list, gates: list, ts: str) -> str:
     counts = [
         (sum(1 for j in jobs if j["status"] in ("failing", "hung")), "failing/hung job"),
@@ -325,29 +323,6 @@ def _config_gate_entries(findings: list) -> list:
     ]
 
 
-def _record_config_error(exc: Exception) -> None:
-    """A config that will not load must still leave a red gate for the session card."""
-    ts = datetime.now(timezone.utc).strftime(rigops_core.UTC_STAMP)
-    gates_path = rigops_core.local_state_path(rigops_core.GATES_STATE_NAME)
-    gate = {"kind": "config", "name": "load", "detail": str(exc), "status": "fail"}
-    try:
-        gates = _with_since([gate], _load_json(gates_path, None), ts)
-        _save_json(gates_path, {"version": 1, "ts": ts, "gates": gates})
-    except OSError as err:
-        print(f"warning: gates record not written: {err}", file=sys.stderr)
-
-
-def _with_since(gates: list, previous, ts: str) -> list:
-    """A gate keeps its first ts while it stays in the record at the same red-or-not level."""
-    known = {}
-    if isinstance(previous, dict) and isinstance(previous.get("gates"), list):
-        known = {(g.get("kind"), g.get("name"), g.get("status") in RED): g["since"]
-                 for g in previous["gates"]
-                 if isinstance(g, dict) and isinstance(g.get("since"), str)}
-    return [{**g, "since": known.get((g["kind"], g["name"], g["status"] in RED), ts)}
-            for g in gates]
-
-
 def _red_for(since: str, ts: str) -> str:
     start, end = rigops_core.parse_utc_stamp(since), rigops_core.parse_utc_stamp(ts)
     if start is None or end is None:
@@ -410,15 +385,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.staged and not args.config_only:
         ap.error("--staged applies to the config checks only: add --config-only")
 
-    try:
-        cfg = rigops_config.load()
-    except RigopsError as exc:
-        if not args.config_only:
-            _record_config_error(exc)
-        if args.exit_zero:
-            print(f"error: {exc}", file=sys.stderr)
-            return 0
-        raise
+    cfg = doctor_gates.load_config(args)
+    if cfg is None:
+        return 0
 
     if args.config_only:
         return report_config_checks(cfg, args)
@@ -599,7 +568,7 @@ def _fleet_run(args, cfg: dict, items: list) -> int:
     # not a nightly interruption, so it stays out of the notify predicate.
     stale_count = sum(1 for j in jobs if j["status"] == "stale")
     gates_path = rigops_core.local_state_path(rigops_core.GATES_STATE_NAME)
-    gates = _with_since(
+    gates = doctor_gates.with_since(
         _job_gate_entries(jobs) + _check_gate_entries(checks) + _config_gate_entries(findings),
         _load_json(gates_path, None), ts,
     )
