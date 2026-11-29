@@ -164,6 +164,25 @@ class IncludeTests(unittest.TestCase):
             config.load(main)
         self.assertIn(str(gone), str(ctx.exception))
 
+    def test_relative_include_resolves_beside_the_main_file(self):
+        self.write("inc.json", {"janitor": {"max_delete": 13}})
+        main = self.write("main.json", {"include": ["inc.json"]})
+        elsewhere = tempfile.TemporaryDirectory()
+        self.addCleanup(elsewhere.cleanup)
+        before = os.getcwd()
+        os.chdir(elsewhere.name)
+        try:
+            self.assertEqual(config.load(main)["janitor"]["max_delete"], 13)
+        finally:
+            os.chdir(before)
+
+    def test_same_include_twice_is_error(self):
+        self.write("inc.json", {"janitor": {"rules": [{"name": "b"}]}})
+        main = self.write("main.json", {"include": [str(self.dir / "inc.json"), "./inc.json"]})
+        with self.assertRaises(RigopsError) as ctx:
+            config.load(main)
+        self.assertIn("more than once", str(ctx.exception))
+
     def test_tilde_expanded(self):
         home = os.environ.get("HOME")
         os.environ["HOME"] = str(self.dir)

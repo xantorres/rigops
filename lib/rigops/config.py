@@ -99,10 +99,14 @@ def _with_includes(cfg_path: Path, overlay: dict) -> dict:
         raise RigopsError(f"config {cfg_path}: include must be a list of paths")
     merged = {k: v for k, v in overlay.items() if k != "include"}
     sources = {leaf: cfg_path for leaf in _leaf_paths(merged)}
+    seen = set()
     for entry in includes:
         inc_path = expand(entry)
         if not inc_path.is_absolute():
             inc_path = cfg_path.parent / inc_path
+        if inc_path.resolve() in seen:
+            raise RigopsError(f"config {cfg_path}: include {inc_path} is listed more than once")
+        seen.add(inc_path.resolve())
         if not inc_path.exists():
             raise RigopsError(f"config {cfg_path}: include file missing: {inc_path}")
         require_private(inc_path)
