@@ -150,6 +150,8 @@ def _k(path: str, type_: Type, default: Any, doc: str) -> Key:
 
 
 SPEC: tuple[Key, ...] = (
+    _k("include", STRINGS, UNSET,
+        "Config files merged into this one: lists concatenate, scalar conflicts are an error."),
     _k("transcripts_dir", STRING, "~/.claude/projects",
         "Root of the Claude Code project transcripts."),
     _k("ledger.watch_projects", open_map(STRING), {}, "Column name to transcript-path substring."),

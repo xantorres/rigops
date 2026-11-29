@@ -368,6 +368,7 @@ Every key the code reads. "none" means no built-in default: the key is absent un
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
+| `include` | array of string | none | Config files merged into this one (`~` expanded, relative paths resolve beside this file). Lists concatenate, nested objects merge, a differing scalar in two files is an error naming both, a missing file is an error, and an included file cannot include another. |
 | `transcripts_dir` | string | `"~/.claude/projects"` | Root of the Claude Code project transcripts. |
 | `ledger.watch_projects` | object of string | `{}` | Column name to transcript-path substring. |
 | `ledger.derive_interventions` | array of string or object | `[]` | Repos whose commits count as interventions. |

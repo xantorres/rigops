@@ -106,6 +106,100 @@ class LoadTests(unittest.TestCase):
             self.assertIn(str(cfg_path), str(ctx.exception))
 
 
+class IncludeTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, name, data):
+        path = self.dir / name
+        path.write_text(json.dumps(data))
+        return path
+
+    def test_absent_include_unchanged(self):
+        main = self.write("main.json", {"janitor": {"max_delete": 7}})
+        loaded = config.load(main)
+        self.assertEqual(loaded["janitor"]["max_delete"], 7)
+        self.assertNotIn("include", loaded)
+
+    def test_lists_concatenate_main_first(self):
+        self.write("inc.json", {
+            "janitor": {"rules": [{"name": "b"}]},
+            "doctor": {"checks": {"custom": [{"name": "c2", "command": "true"}]}},
+        })
+        main = self.write("main.json", {
+            "include": [str(self.dir / "inc.json")],
+            "janitor": {"rules": [{"name": "a"}]},
+            "doctor": {"checks": {"custom": [{"name": "c1", "command": "true"}]}},
+        })
+        loaded = config.load(main)
+        self.assertEqual([r["name"] for r in loaded["janitor"]["rules"]], ["a", "b"])
+        self.assertEqual([c["name"] for c in loaded["doctor"]["checks"]["custom"]], ["c1", "c2"])
+
+    def test_dicts_merge_across_files(self):
+        self.write("inc.json", {"ledger": {"watch_projects": {"b": "2"}}})
+        main = self.write("main.json", {
+            "include": [str(self.dir / "inc.json")],
+            "ledger": {"watch_projects": {"a": "1"}},
+        })
+        self.assertEqual(config.load(main)["ledger"]["watch_projects"], {"a": "1", "b": "2"})
+
+    def test_scalar_conflict_names_both_files(self):
+        inc = self.write("inc.json", {"janitor": {"max_delete": 9}})
+        main = self.write("main.json", {"include": [str(inc)], "janitor": {"max_delete": 7}})
+        with self.assertRaises(RigopsError) as ctx:
+            config.load(main)
+        msg = str(ctx.exception)
+        self.assertIn(str(main), msg)
+        self.assertIn(str(inc), msg)
+        self.assertIn("janitor.max_delete", msg)
+
+    def test_missing_include_is_error(self):
+        gone = self.dir / "gone.json"
+        main = self.write("main.json", {"include": [str(gone)]})
+        with self.assertRaises(RigopsError) as ctx:
+            config.load(main)
+        self.assertIn(str(gone), str(ctx.exception))
+
+    def test_tilde_expanded(self):
+        home = os.environ.get("HOME")
+        os.environ["HOME"] = str(self.dir)
+        try:
+            self.write("inc.json", {"janitor": {"max_delete": 11}})
+            main = self.write("main.json", {"include": ["~/inc.json"]})
+            self.assertEqual(config.load(main)["janitor"]["max_delete"], 11)
+        finally:
+            os.environ["HOME"] = home
+
+    def test_nested_include_rejected(self):
+        inner = self.write("inner.json", {})
+        inc = self.write("inc.json", {"include": [str(inner)]})
+        main = self.write("main.json", {"include": [str(inc)]})
+        with self.assertRaises(RigopsError):
+            config.load(main)
+
+    def test_include_must_be_string_list(self):
+        main = self.write("main.json", {"include": "x.json"})
+        with self.assertRaises(RigopsError):
+            config.load(main)
+
+    def test_group_writable_include_refused(self):
+        inc = self.write("inc.json", {})
+        os.chmod(inc, 0o664)
+        main = self.write("main.json", {"include": [str(inc)]})
+        with self.assertRaises(RigopsError):
+            config.load(main)
+
+    def test_included_file_unknown_key_audited(self):
+        inc = self.write("inc.json", {"nope_key": 1})
+        main = self.write("main.json", {"include": [str(inc)]})
+        self.assertIn("nope_key", [k for k, _ in config.unknown_keys(config.load(main))])
+        self.assertNotIn("include", [k for k, _ in config.unknown_keys(config.load(main))])
+
+
 class ExpandTests(unittest.TestCase):
     def test_expanduser_and_expandvars(self):
         os.environ["RIGOPS_TEST_VAR"] = "value"

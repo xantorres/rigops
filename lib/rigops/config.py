@@ -47,10 +47,7 @@ def _deep_merge(base, overlay):
     return merged
 
 
-def load(path=None) -> dict:
-    cfg_path = Path(path) if path is not None else config_path()
-    if not cfg_path.exists():
-        return copy.deepcopy(DEFAULTS)
+def _read_overlay(cfg_path: Path) -> dict:
     try:
         text = cfg_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
@@ -61,6 +58,67 @@ def load(path=None) -> dict:
         raise RigopsError(f"invalid JSON in config {cfg_path}: {exc}") from exc
     if not isinstance(overlay, dict):
         raise RigopsError(f"config {cfg_path} must be a JSON object")
+    return overlay
+
+
+def _leaf_paths(node, prefix=""):
+    for key, value in node.items():
+        dotted = f"{prefix}{key}"
+        if isinstance(value, dict):
+            yield from _leaf_paths(value, f"{dotted}.")
+        else:
+            yield dotted
+
+
+def _combine(base, extra, sources, extra_src, prefix=""):
+    merged = dict(base)
+    for key, value in extra.items():
+        dotted = f"{prefix}{key}"
+        if key not in merged:
+            merged[key] = value
+            leaves = _leaf_paths(value, f"{dotted}.") if isinstance(value, dict) else [dotted]
+            for leaf in leaves:
+                sources.setdefault(leaf, extra_src)
+            continue
+        have = merged[key]
+        if isinstance(have, dict) and isinstance(value, dict):
+            merged[key] = _combine(have, value, sources, extra_src, f"{dotted}.")
+        elif isinstance(have, list) and isinstance(value, list):
+            merged[key] = have + value
+        elif have != value:
+            first = sources.get(dotted, "an earlier file")
+            raise RigopsError(f"config conflict on {dotted}: {first} and {extra_src} both set it")
+    return merged
+
+
+def _with_includes(cfg_path: Path, overlay: dict) -> dict:
+    includes = overlay.get("include")
+    if includes is None:
+        return overlay
+    if not isinstance(includes, list) or not all(isinstance(i, str) for i in includes):
+        raise RigopsError(f"config {cfg_path}: include must be a list of paths")
+    merged = {k: v for k, v in overlay.items() if k != "include"}
+    sources = {leaf: cfg_path for leaf in _leaf_paths(merged)}
+    for entry in includes:
+        inc_path = expand(entry)
+        if not inc_path.is_absolute():
+            inc_path = cfg_path.parent / inc_path
+        if not inc_path.exists():
+            raise RigopsError(f"config {cfg_path}: include file missing: {inc_path}")
+        require_private(inc_path)
+        inc = _read_overlay(inc_path)
+        if "include" in inc:
+            raise RigopsError(f"config {inc_path}: nested include is not supported")
+        merged = _combine(merged, inc, sources, inc_path)
+    merged["include"] = list(includes)
+    return merged
+
+
+def load(path=None) -> dict:
+    cfg_path = Path(path) if path is not None else config_path()
+    if not cfg_path.exists():
+        return copy.deepcopy(DEFAULTS)
+    overlay = _with_includes(cfg_path, _read_overlay(cfg_path))
     merged = _deep_merge(DEFAULTS, overlay)
     config_spec.validate(merged)
     return merged
