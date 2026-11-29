@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from rigops import cause as rigops_cause
@@ -17,7 +17,9 @@ from rigops import cli
 from rigops import config as rigops_config
 from rigops import core as rigops_core
 from rigops import doctor as config_checks
+from rigops import backlog as rigops_backlog
 from rigops import fmt, guard_state, launchd, procgroup, state
+from rigops import stamps as session_stamps
 from rigops import notify as rigops_notify
 from rigops import registry as rigops_registry
 from rigops.judge import (  # noqa: F401
@@ -26,6 +28,7 @@ from rigops.judge import (  # noqa: F401
     _label_for_item,
     _run_probe,
     cadence_interval_hours,
+    deadline_findings,
     newest_evidence_mtime,
 )
 
@@ -157,10 +160,10 @@ def _is_unjudged(job: dict) -> bool:
 
 
 def render_report(ts: str, jobs: list, checks: list, heal_log: list, supervisor: str,
-                  red_for: dict | None = None) -> str:
+                  red_for: dict | None = None, manual_ids: frozenset = frozenset()) -> str:
     red_for = red_for or {}
     lines = [f"rigops doctor report {ts}", f"supervisor: {supervisor}", "", "== jobs =="]
-    unjudged = [j for j in jobs if _is_unjudged(j)]
+    unjudged = [j for j in jobs if _is_unjudged(j) and j["id"] not in manual_ids]
     job_rows = [
         [
             j["id"], j["status"],
@@ -168,7 +171,7 @@ def render_report(ts: str, jobs: list, checks: list, heal_log: list, supervisor:
             f"{j['evidence_age_h']:.1f}h" if j["evidence_age_h"] is not None else "-",
             j["action"], red_for.get(("job", j["id"]), ""),
         ]
-        for j in jobs if not _is_unjudged(j)
+        for j in jobs if not _is_unjudged(j) or j["id"] in manual_ids
     ]
     if job_rows:
         lines.append(fmt.table(
@@ -438,6 +441,9 @@ def _fleet_run(args, cfg: dict, items: list) -> int:
     kill_grace_s = rigops_config.get(cfg, "doctor.kill_grace_s", 5)
     prefixes = rigops_config.get(cfg, "doctor.label_prefix", ["local."])
 
+    slack_cfg = rigops_config.get(cfg, "doctor.stale_slack", {})
+    session_stamps.write_task_stamps(rigops_config.get(cfg, "doctor.session_stamps", []) or [])
+
     now = time.time()
     ts = datetime.now(timezone.utc).strftime(rigops_core.UTC_STAMP)
     cause_policy = rigops_config.get(cfg, "doctor.cause_policy", "off")
@@ -478,9 +484,9 @@ def _fleet_run(args, cfg: dict, items: list) -> int:
         job_id = item.get("id", "unknown")
         cooldown_active = _cooldown_active(heal_stamps, job_id, cooldown_h, now)
         if args.supervisor == "none":
-            job = _judge_evidence_only_item(item, cooldown_active)
+            job = _judge_evidence_only_item(item, cooldown_active, slack_cfg)
         else:
-            job = _judge_launchd_item(item, prefixes, cooldown_active, cause_ctx)
+            job = _judge_launchd_item(item, prefixes, cooldown_active, cause_ctx, slack_cfg)
         jobs.append(job)
 
     would_log = []
@@ -562,6 +568,9 @@ def _fleet_run(args, cfg: dict, items: list) -> int:
         checks.append(run_disk_free_check(disk_free_cfg))
     only = set(args.check or []) or None
     findings = guard_findings + ([] if args.no_config else config_checks.run_checks(cfg, only=only))
+    findings += deadline_findings(items, date.today())
+    if rigops_config.get(cfg, "doctor.backlog_append", False):
+        findings += rigops_backlog.propose_findings(cfg, findings, date.today().isoformat())
 
     fail_count = sum(1 for j in jobs if j["status"] in ("failing", "hung"))
     # Reported, never paged: a stale row is a trend to read in the events log,
@@ -573,7 +582,8 @@ def _fleet_run(args, cfg: dict, items: list) -> int:
         _load_json(gates_path, None), ts,
     )
     red_for = {(g["kind"], g["name"]): _red_for(g["since"], ts) for g in gates}
-    report_text = render_report(ts, jobs, checks, heal_log, args.supervisor, red_for)
+    manual_ids = frozenset(i.get("id") for i in items if i.get("trigger", "").strip() == "manual")
+    report_text = render_report(ts, jobs, checks, heal_log, args.supervisor, red_for, manual_ids)
 
     notify_command = rigops_config.get(cfg, "doctor.notify_command", "")
     notify_stamps_path = doctor_state_dir / "notified.json"

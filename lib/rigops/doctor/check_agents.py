@@ -66,6 +66,13 @@ def _grants_edit(fields: dict) -> bool:
     return "edit" in (t.strip().lower() for t in tools)
 
 
+def _grants_bash(fields: dict) -> bool:
+    tools = fields.get("tools")
+    if isinstance(tools, str):
+        tools = tools.split(",")
+    return any(str(t).strip().lower().startswith("bash") for t in tools or [])
+
+
 def run(cfg):
     findings = []
     for agent_file in sorted((core.CLAUDE_DIR / "agents").glob("*.md")):
@@ -74,8 +81,16 @@ def run(cfg):
         except OSError:
             continue
         prose = f"{fields.get('description', '')}\n{body}"
-        if _grants_edit(fields) and _claims_read_only(prose):
-            name = fields.get("name", agent_file.stem)
+        name = fields.get("name", agent_file.stem)
+        claims = _claims_read_only(prose)
+        if claims and _grants_bash(fields) and not str(fields.get("bash_reason", "")).strip():
+            findings.append(core.Finding(
+                check=CHECK, area=AREA, key=f"read_only_bash:{name}",
+                symptom=f"{name}: claims read-only but grants bash",
+                evidence=f"{agent_file} tools={fields.get('tools')}",
+                fix="drop `bash` from tools, or state why in a `bash_reason:` frontmatter line",
+            ))
+        if _grants_edit(fields) and claims:
             findings.append(core.Finding(
                 check=CHECK, area=AREA, key=f"read_only_edit:{name}",
                 symptom=f"{name}: claims read-only but grants edit",

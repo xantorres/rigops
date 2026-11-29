@@ -14,18 +14,23 @@ from rigops import cause as rigops_cause
 from rigops import config as rigops_config
 from rigops import core as rigops_core
 from rigops import launchd, procgroup
+from rigops.cadence import (  # noqa: F401
+    CADENCE_DAILY_HHMM_RE,
+    CADENCE_MONTHLY_RE,
+    CADENCE_QUARTERLY_RE,
+    CADENCE_WEEKLY_RE,
+    DEFAULT_SLACK,
+    deadline_findings,
+    slack_for,
+)
 
 STATUSES = ("ok", "stale", "hung", "failing", "unknown")
 PROBE_TIMEOUT_S = 120
 ACTIONS = ("none", "kill", "kickstart", "notify", "hold")
 
 CADENCE_EVENT_RE = re.compile(r"\bevent\b", re.IGNORECASE)
-CADENCE_DAILY_HHMM_RE = re.compile(r"daily\s+(\d{1,2}):(\d{2})")
 CADENCE_EVERY_MIN_RE = re.compile(r"every\s+(\d+)\s*min", re.IGNORECASE)
 CADENCE_KEEPALIVE_RE = re.compile(r"always-on|keepalive", re.IGNORECASE)
-CADENCE_WEEKLY_RE = re.compile(r"weekly", re.IGNORECASE)
-CADENCE_MONTHLY_RE = re.compile(r"monthly", re.IGNORECASE)
-CADENCE_QUARTERLY_RE = re.compile(r"quarterly", re.IGNORECASE)
 CADENCE_ONDEMAND_RE = re.compile(r"on-demand|manual|deadline", re.IGNORECASE)
 HEALTH_TRAILING_NOTE_RE = re.compile(r"\s*\([^)]*\)\s*$")
 GLOB_CHARS_RE = re.compile(r"[*?\[]")
@@ -41,6 +46,8 @@ def judge_job(
     cause=None,
     hold_release=False,
     keepalive=False,
+    max_age_h=None,
+    slack=DEFAULT_SLACK,
 ):
     """Judge one job's health from point-in-time signals. No I/O, no side effects.
 
@@ -63,6 +70,10 @@ def judge_job(
     * kickstart when heal_cooldown_active is False, notify when True: cooldown
       suppresses the repeat auto-heal but still surfaces the problem instead
       of going silent.
+
+    slack is the multiplier on the interval (1.5 unless configured). An item
+    with no interval may declare max_age_h instead: evidence older than that
+    is stale.
 
     Staleness only applies when expected_interval_h is not None (on-demand,
     event, and keepalive cadences are never staleness-checked) and
@@ -89,7 +100,9 @@ def judge_job(
 
     stale = False
     if expected_interval_h is not None and evidence_age_h is not None:
-        stale = evidence_age_h > expected_interval_h * 1.5
+        stale = evidence_age_h > expected_interval_h * slack
+    elif max_age_h is not None and evidence_age_h is not None:
+        stale = evidence_age_h > max_age_h
 
     if exit_fail or stale:
         status = "failing" if exit_fail else "stale"
@@ -223,6 +236,7 @@ def _own_row(item: dict, label=None, pid=None) -> dict:
 
 def _judge_launchd_item(
     item: dict, prefixes: list, heal_cooldown_active: bool, cause_ctx: dict | None = None,
+    slack_cfg: dict | None = None,
 ) -> dict:
     job_id = item.get("id", "unknown")
     seen = cause_ctx["labels"] if cause_ctx else {}
@@ -232,7 +246,7 @@ def _judge_launchd_item(
     if label is None:
         # No label is not "no information": the item's own evidence file still
         # says whether it ran. Unknown means neither a label nor evidence.
-        return _judge_evidence_only_item(item, heal_cooldown_active)
+        return _judge_evidence_only_item(item, heal_cooldown_active, slack_cfg)
 
     _, pid, last_exit = launchd.job_snapshot(label)
     if pid == os.getpid():
@@ -241,25 +255,31 @@ def _judge_launchd_item(
     interval_h = cadence_interval_hours(item.get("cadence", ""))
     _, ev_mtime = newest_evidence_mtime(item.get("health", ""))
     evidence_age_h = _evidence_age_h(ev_mtime)
+    slack = slack_for(item.get("cadence", ""), slack_cfg)
 
     status, action = judge_job(
         runtime_h=runtime_h, max_runtime_h=item["max_runtime_h"], last_exit_status=last_exit,
         evidence_age_h=evidence_age_h, expected_interval_h=interval_h,
         heal_cooldown_active=heal_cooldown_active,
         keepalive=bool(CADENCE_KEEPALIVE_RE.search(item.get("cadence", ""))),
+        max_age_h=item.get("max_age_h"), slack=slack,
     )
     job = {
         "id": job_id, "status": status, "action": action, "runtime_h": runtime_h,
         "evidence_age_h": evidence_age_h, "label": label, "pid": pid,
     }
     if cause_ctx and runtime_h is None and status == "failing":
-        _apply_cause(job, item, label, last_exit, interval_h, cause_ctx, heal_cooldown_active)
+        _apply_cause(
+            job, item, label, last_exit, interval_h, cause_ctx, heal_cooldown_active, slack)
     return job
 
 
-def _apply_cause(job, item, label, last_exit, interval_h, ctx, heal_cooldown_active) -> None:
+def _apply_cause(
+    job, item, label, last_exit, interval_h, ctx, heal_cooldown_active, slack=DEFAULT_SLACK,
+) -> None:
     try:
-        _apply_cause_unsafe(job, item, label, last_exit, interval_h, ctx, heal_cooldown_active)
+        _apply_cause_unsafe(
+            job, item, label, last_exit, interval_h, ctx, heal_cooldown_active, slack)
     except Exception as exc:  # advisory: a classifier fault must never stop the supervisor
         job.pop("cause", None)
         job.pop("would", None)
@@ -268,14 +288,16 @@ def _apply_cause(job, item, label, last_exit, interval_h, ctx, heal_cooldown_act
         print(f"warning: cause classification skipped for {job['id']}: {exc}", file=sys.stderr)
 
 
-def _apply_cause_unsafe(job, item, label, last_exit, interval_h, ctx, heal_cooldown_active) -> None:
+def _apply_cause_unsafe(
+    job, item, label, last_exit, interval_h, ctx, heal_cooldown_active, slack=DEFAULT_SLACK,
+) -> None:
     """Classify a failing job and judge it again with the cause.
 
     Shadow records the verdict as job["would"] and leaves job["action"] alone;
     on adopts it.
     """
     plist = item.get("plist") or f"~/Library/LaunchAgents/{label}.plist"
-    window_h = interval_h * 1.5 if interval_h else 24.0
+    window_h = interval_h * slack if interval_h else 24.0
     tails = [
         (path, rigops_cause.tail_of(path, now=ctx["now"], max_age_h=window_h))
         for path in rigops_cause.log_paths(plist)
@@ -342,7 +364,9 @@ def _run_probe(command: str, warnings: list):
     return probe
 
 
-def _judge_evidence_only_item(item: dict, heal_cooldown_active: bool) -> dict:
+def _judge_evidence_only_item(
+    item: dict, heal_cooldown_active: bool, slack_cfg: dict | None = None,
+) -> dict:
     if _invokes_doctor(item.get("entry_point")):
         return _own_row(item)
     job_id = item.get("id", "unknown")
@@ -354,6 +378,7 @@ def _judge_evidence_only_item(item: dict, heal_cooldown_active: bool) -> dict:
         runtime_h=None, max_runtime_h=item["max_runtime_h"], last_exit_status=None,
         evidence_age_h=evidence_age_h, expected_interval_h=interval_h,
         heal_cooldown_active=heal_cooldown_active,
+        max_age_h=item.get("max_age_h"), slack=slack_for(item.get("cadence", ""), slack_cfg),
     )
     if action == "kickstart":
         # No label means no supervisor to kickstart: report only, status stays stale.

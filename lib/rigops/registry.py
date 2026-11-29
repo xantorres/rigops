@@ -111,6 +111,16 @@ def _coerce_max_runtime_h(raw, item_id: str) -> float:
     return value
 
 
+def _coerce_max_age_h(raw, item_id: str) -> float:
+    try:
+        value = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise RigopsError(f"item {item_id!r}: invalid max_age_h {raw!r}") from exc
+    if not math.isfinite(value) or value <= 0:
+        raise RigopsError(f"item {item_id!r}: invalid max_age_h {raw!r}")
+    return value
+
+
 def load_registry(path) -> list[dict]:
     """Load and parse a registry file, applying defaults for optional fields."""
     p = config.expand(path)
@@ -133,5 +143,9 @@ def load_registry(path) -> list[dict]:
             raise RigopsError(f"item {item_id!r}: missing {', '.join(missing)}")
         item.setdefault("plist", "")
         item.setdefault("notes", "")
+        if item.get("max_age_h", "") == "":
+            item.pop("max_age_h", None)
+        else:
+            item["max_age_h"] = _coerce_max_age_h(item["max_age_h"], item_id)
         item["max_runtime_h"] = _coerce_max_runtime_h(item.get("max_runtime_h"), item_id)
     return items

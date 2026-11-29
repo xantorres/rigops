@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from rigops import state
+from rigops import config, core, state
 
 LINE_RE = re.compile(r"^- \[( |x)\] (\d{4}-\d{2}-\d{2}) ([a-z]+): (.+)$")
 
@@ -105,3 +105,42 @@ def has_open_line(text: str, needle: str) -> bool:
         if checkbox == " " and needle in line:
             return True
     return False
+
+
+def append_findings(path, findings, areas: list, date: str) -> list:
+    """Append each finding's proposed line once; a doctor id already in the file is skipped.
+
+    Returns the ids appended. A line that cannot be written raises, so the caller
+    never mistakes an unrecorded breach for a recorded one.
+    """
+    p = Path(path)
+    text = p.read_text(encoding="utf-8") if p.exists() else ""
+    appended = []
+    for finding in findings:
+        if f"[doctor:{finding.id}]" in text:
+            continue
+        prefix = f"- [ ] {date} {finding.area}: "
+        line = finding.line(today=datetime.strptime(date, "%Y-%m-%d").date())
+        add_line(p, finding.area, line[len(prefix):], date, areas)
+        text += line + "\n"
+        appended.append(finding.id)
+    return appended
+
+
+def propose_findings(cfg: dict, findings: list, today: str) -> list:
+    """Append each proposed backlog line once; an unwritable line becomes an error finding."""
+    proposed = [f for f in findings if f.severity != "error"]
+    if not proposed:
+        return []
+    path = config.expand(config.get(cfg, "backlog.path"))
+    areas = config.get(cfg, "backlog.areas")
+    try:
+        append_findings(path, proposed, areas, today)
+    except (OSError, ValueError) as exc:
+        return [core.Finding(
+            check="backlog", area="doctor", key="append", severity="error",
+            symptom=f"proposed backlog line not appended: {exc}",
+            evidence=str(path),
+            fix="fix the backlog file or its area list; the line stays proposed",
+        )]
+    return []

@@ -42,7 +42,7 @@ def _cap(cfg, key, default):
     return default if value is None else value
 
 
-def _store_findings(mem, max_lines, max_bytes):
+def _store_findings(mem, max_lines, max_bytes, max_chars=0):
     out = []
     label = core.short(mem / INDEX)
     text = core.read_text(mem / INDEX)
@@ -72,6 +72,14 @@ def _store_findings(mem, max_lines, max_bytes):
             "fold index lines together or retire stale notes",
             f"index is {lines} lines and {size} bytes (caps {max_lines} and {max_bytes})",
         ))
+    if max_chars:
+        long_lines = sum(1 for ln in text.splitlines() if len(ln) > max_chars)
+        if long_lines:
+            out.append(_warn(
+                "line-length", label, label,
+                "shorten each index line to a pointer and a one-line hook",
+                f"{long_lines} index line(s) exceed {max_chars} chars",
+            ))
     return out
 
 
@@ -80,12 +88,13 @@ def run(cfg):
     paths, _ = source_files(DEFAULT_SOURCES if configured is None else configured)
     max_lines = _cap(cfg, "index_max_lines", DEFAULT_MAX_LINES)
     max_bytes = _cap(cfg, "index_max_bytes", DEFAULT_MAX_BYTES)
+    max_chars = _cap(cfg, "index_line_max_chars", 0)
     stores = sorted({p.parent for p in paths if MEMORY_NOTE_RE.search(str(p))})
     out = []
     for mem in stores:
         if (mem / INDEX).is_file():
             try:
-                out.extend(_store_findings(mem, max_lines, max_bytes))
+                out.extend(_store_findings(mem, max_lines, max_bytes, max_chars))
             except OSError:
                 continue
     return out

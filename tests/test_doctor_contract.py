@@ -245,6 +245,7 @@ class LeverValueTests(unittest.TestCase):
 class FrozenIdTests(unittest.TestCase):
     def test_the_ids_that_can_make_doctor_exit_1_are_exactly_these(self):
         self.assertEqual(ids.EXIT_1_FINDINGS, frozenset({
+            ("agents", "read_only_bash:*"),
             ("agents", "read_only_edit:*"),
             ("budget", "always_on"),
             ("jobs", "program:*"),
