@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- This build reports `1.0.0rc4.dev1`, so `rigops --version` shows whether the include-capable build is installed.
 - Registry rows take an optional `max_age_h`: a row with no interval (on-demand, manual, deadline) is `stale` once its evidence is older.
 - `doctor.stale_slack` sets the interval multiplier per cadence kind (default `1.5` for all).
 - `doctor.session_stamps` writes a stamp file's mtime from the newest session of a desktop-scheduled task.
@@ -25,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The "not judged" line of `doctor --report` skips rows with `trigger: manual`.
 - The plugin `session-start` hook prints nothing.
+- `doctor` records a failing `config` gate when the config will not load, and `--exit-zero` then exits 0.
+- `doctor --report` no longer writes session stamps; an include listed twice is an error.
 - The correction counter reads the first three non-blank lines of a user message.
 
 ## [1.0.0rc3] - 2026-11-28
