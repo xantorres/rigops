@@ -7,9 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0rc4] - 2026-12-01
+
 ### Added
 
-- This build reports `1.0.0rc4.dev1`, so `rigops --version` shows whether the include-capable build is installed.
 - Registry rows take an optional `max_age_h`: a row with no interval (on-demand, manual, deadline) is `stale` once its evidence is older.
 - `doctor.stale_slack` sets the interval multiplier per cadence kind (default `1.5` for all).
 - `doctor.session_stamps` writes a stamp file's mtime from the newest session of a desktop-scheduled task.
