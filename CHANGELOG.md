@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0rc5] - 2026-12-02
+
+### Added
+
+- `doctor.checks.custom` entries take optional `tags` that classify known findings as `decision`, `history` or `external`, each with an owner, a reason and an expiry at most 30 days out. A check whose every output line is covered reports `warn` with its class, shown in the report and the card; expired or malformed tags cover nothing, and `rigops config check` rejects malformed ones.
+
+### Changed
+
+- A custom check that times out reports `fail` when it sets `fail_exit`, instead of always `warn`.
+
 ## [1.0.0rc4] - 2026-12-01
 
 ### Added
