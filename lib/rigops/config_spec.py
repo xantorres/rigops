@@ -129,7 +129,8 @@ def _janitor_rule(value: Any, path: str) -> None:
 
 JANITOR_RULE = Type("janitor rule", _janitor_rule)
 WATERMARK = obj(name=STRING, path=STRING, max_files=INT, max_kb=NUMBER, area=STRING)
-CUSTOM_CHECK = obj(name=STRING, command=STRING, warn_exit=INT, fail_exit=INT, timeout_s=NUMBER)
+CUSTOM_CHECK = obj(name=STRING, command=STRING, warn_exit=INT, fail_exit=INT, timeout_s=NUMBER,
+                   tags=list_of(obj()))
 SESSION_STAMP = obj(task_id=STRING, stamp=STRING, sessions=STRING)
 DISK_FREE = obj(path=STRING, warn_gb=NUMBER, fail_gb=NUMBER)
 CUSTOM_SOURCE = obj(name=STRING, argv=list_of(STRING), timeout_s=NUMBER)

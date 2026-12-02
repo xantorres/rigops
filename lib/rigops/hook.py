@@ -87,7 +87,7 @@ def _stale_line(record, cfg):
         items.append(f"jobs: {failing} failing")
     for gate in gates:
         if gate.get("kind") == "check":
-            items.append(f"{gate.get('name')} {gate.get('status')}")
+            items.append(f"{gate.get('name')} {gate.get('class') or gate.get('status')}")
         elif gate.get("kind") == "config":
             items.append(f"config {gate.get('name')} {gate.get('status')}")
     if not items:

@@ -13,7 +13,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from rigops import cause as rigops_cause
-from rigops import cli
+from rigops import check_tags, cli
 from rigops import config as rigops_config
 from rigops import core as rigops_core
 from rigops import doctor as config_checks
@@ -89,7 +89,7 @@ def _first_stdout_line(text: str) -> str:
     return ""
 
 
-def run_custom_check(check_cfg: dict) -> dict:
+def run_custom_check(check_cfg: dict, today: date | None = None) -> dict:
     name = check_cfg.get("name", rigops_config.UNNAMED_CUSTOM_CHECK)
     command = check_cfg.get("command", "")
     timeout_s = check_cfg.get("timeout_s", 10)
@@ -105,15 +105,18 @@ def run_custom_check(check_cfg: dict) -> dict:
     except OSError as exc:
         return {"name": name, "status": "fail", "detail": str(exc)}
     if fail_exit is not None and code == fail_exit:
-        return {"name": name, "status": "fail",
-                "detail": _first_stdout_line(out.stdout) or f"exit {code}"}
-    if warn_exit is not None and code == warn_exit:
-        return {"name": name, "status": "warn",
-                "detail": _first_stdout_line(out.stdout) or f"exit {code}"}
-    if code == 0:
+        status, fallback = "fail", f"exit {code}"
+    elif warn_exit is not None and code == warn_exit:
+        status, fallback = "warn", f"exit {code}"
+    elif code == 0:
         return {"name": name, "status": "ok", "detail": "exit 0"}
-    return {"name": name, "status": "warn",
-            "detail": _first_stdout_line(out.stdout) or f"unexpected exit {code}"}
+    else:
+        status, fallback = "warn", f"unexpected exit {code}"
+    tags = check_cfg.get("tags")
+    if tags:
+        return check_tags.apply_tags(name, status, fallback, out.stdout, tags, today or date.today())
+    return {"name": name, "status": status,
+            "detail": _first_stdout_line(out.stdout) or fallback}
 
 
 def run_disk_free_check(check_cfg: dict) -> dict:
@@ -187,7 +190,7 @@ def render_report(ts: str, jobs: list, checks: list, heal_log: list, supervisor:
         lines.append(f"not judged (no launchd label, no evidence): {ids}")
     lines.append("")
     lines.append("== checks ==")
-    check_rows = [[c["name"], c["status"], red_for.get(("check", c["name"]), ""), c["detail"]]
+    check_rows = [[c["name"], c.get("class") or c["status"], red_for.get(("check", c["name"]), ""), c["detail"]]
                   for c in checks]
     lines.append(
         fmt.table(check_rows, ["name", "status", "red for", "detail"])
@@ -309,7 +312,7 @@ def _job_gate_entries(jobs: list) -> list:
 def _check_gate_entries(checks: list) -> list:
     return [
         {"kind": "check", "name": c["name"], "status": c["status"],
-         "detail": c["detail"]}
+         "detail": c["detail"], **({"class": c["class"]} if c.get("class") else {})}
         for c in checks if c["status"] != "ok"
     ]
 

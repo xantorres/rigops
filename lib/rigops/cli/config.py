@@ -3,8 +3,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import date
 
-from rigops import cli
+from rigops import check_tags, cli
 from rigops import config as rigops_config
 from rigops import config_spec
 from rigops.errors import RigopsError
@@ -38,8 +39,25 @@ def cmd_check(_args) -> int:
             print(f"warning: unknown config key: {key}", file=sys.stderr)
         else:
             print(f"removed in {config_spec.REMOVED_RELEASE}: {key} ({note})", file=sys.stderr)
+    problems = _tag_problems(cfg)
+    for problem in problems:
+        print(f"error: {problem}", file=sys.stderr)
+    if problems:
+        return 1
     print(f"config: OK ({path})")
     return 0
+
+
+def _tag_problems(cfg: dict) -> list:
+    today = date.today()
+    found = []
+    for check in rigops_config.get(cfg, "doctor.checks.custom", []) or []:
+        name = check.get("name", rigops_config.UNNAMED_CUSTOM_CHECK) if isinstance(check, dict) else "?"
+        for index, tag in enumerate(check.get("tags") or [] if isinstance(check, dict) else []):
+            problem = check_tags.tag_problem(tag, today)
+            if problem:
+                found.append(f"custom check {name!r} tags[{index}]: {problem}")
+    return found
 
 
 def main(argv: list[str] | None = None) -> int:
