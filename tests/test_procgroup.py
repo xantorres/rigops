@@ -101,9 +101,10 @@ class CustomCheckTimeoutTests(unittest.TestCase):
             pid_file = Path(tmp) / "pid"
             SleeperCleanup().track(self, pid_file)
             result = doctor.run_custom_check(
-                {"name": "slow", "command": sleeper_command(pid_file), "timeout_s": 1},
+                {"name": "slow", "command": sleeper_command(pid_file), "timeout_s": 1,
+                 "fail_exit": 1},
             )
-            self.assertEqual(result["status"], "warn")
+            self.assertEqual(result["status"], "fail")
             self.assertEqual(result["detail"], "timed out after 1s")
             pid = wait_for_pid(pid_file)
             self.assertIsNotNone(pid)

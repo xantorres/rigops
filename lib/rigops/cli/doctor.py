@@ -99,7 +99,9 @@ def run_custom_check(check_cfg: dict) -> dict:
         out = procgroup.run_group(command, shell=True, timeout=timeout_s)
         code = out.returncode
     except subprocess.TimeoutExpired:
-        return {"name": name, "status": "warn", "detail": f"timed out after {timeout_s}s"}
+        # A hang is as bad as the worst outcome the check can report, never milder.
+        status = "fail" if fail_exit is not None else "warn"
+        return {"name": name, "status": status, "detail": f"timed out after {timeout_s}s"}
     except OSError as exc:
         return {"name": name, "status": "fail", "detail": str(exc)}
     if fail_exit is not None and code == fail_exit:

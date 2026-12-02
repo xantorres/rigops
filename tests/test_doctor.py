@@ -853,12 +853,18 @@ class NotifyDedupeTests(EnvIsolatedTestCase):
         self._run(FAILING_ITEM)
         self.assertEqual(self._sent(), 1)
 
-    def test_check_timeout_is_a_warning_and_never_pages(self):
+    def test_check_timeout_fails_a_check_that_can_fail(self):
         result = doctor.run_custom_check(
-            {"name": "slow", "command": "sleep 5", "timeout_s": 0.1}
+            {"name": "slow", "command": "sleep 5", "timeout_s": 0.1, "fail_exit": 1}
+        )
+        self.assertEqual(result["status"], "fail")
+        self.assertIn("timed out", result["detail"])
+
+    def test_check_timeout_warns_a_warn_only_check(self):
+        result = doctor.run_custom_check(
+            {"name": "slow", "command": "sleep 5", "timeout_s": 0.1, "warn_exit": 1}
         )
         self.assertEqual(result["status"], "warn")
-        self.assertIn("timed out", result["detail"])
 
 
 class SharedLabelKickTests(EnvIsolatedTestCase):
