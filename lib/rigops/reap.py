@@ -13,10 +13,10 @@ A worktree is removed only when every one of these holds:
 
   * it is not the primary checkout
   * it is not locked
-  * it has a branch (detached HEADs are left alone; their commits are
-    reachable only through the reflog and cannot be merge-checked)
-  * its branch is an ancestor of the repository's merge target, OR its tip
-    commit is older than --grace-days
+  * its work is on the merge target: an ancestor of it, or matched to it by
+    patch-id as a rebase or squash merge (reap_merged), OR its tip commit is
+    older than --grace-days. A detached HEAD counts only when the target or a
+    remote-tracking ref contains it, and never by age
   * it carries no commits that exist only here (see --grace-days below)
   * its working tree is clean: untracked build/type-gen output is ignored,
     and a tracked file counts as dirty only if it actually differs from the
@@ -54,6 +54,7 @@ from rigops.reap_guards import (
     orphan_sweep,
     precious_path,
 )
+from rigops.reap_merged import work_on_target
 from rigops.reap_owned import owned_entries, owned_pids, split_owned  # noqa: F401
 from rigops.reap_procs import (  # noqa: F401
     ETIME_RE,
@@ -133,9 +134,10 @@ def _run_captured(
     return procgroup.run_group(argv, timeout=timeout, env=env, errors="surrogateescape")
 
 
-def git(repo: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess:
+def git(repo: Path, *args: str, timeout: int = 120,
+        env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     """Run git against a repository with hooks and prompts disabled."""
-    env = {**os.environ, **GIT_ENV}
+    env = {**os.environ, **GIT_ENV, **(env or {})}
     return _run_captured(
         ["git", "-c", "core.hooksPath=/dev/null", "-C", str(repo), *args], timeout, env
     )
@@ -450,7 +452,7 @@ def classify(wt: dict, repo: Path, target: str, live: list[Path], self_cwd: Path
         return "skip: bare"
     if wt["locked"]:
         return "skip: locked"
-    if wt["detached"] or not wt["branch"]:
+    if not (wt["branch"] or wt["head"]):
         return "skip: detached"
 
     path = Path(wt["path"])
@@ -470,14 +472,14 @@ def classify(wt: dict, repo: Path, target: str, live: list[Path], self_cwd: Path
     def budget() -> int | None:
         return clamp_timeout(120, remaining_after(remaining_s, started))
 
-    timeout = budget()
-    if timeout is None:
+    if budget() is None:
         return DEADLINE_SKIP
     try:
-        merged = git(repo, "merge-base", "--is-ancestor",
-                    f"refs/heads/{wt['branch']}", target, timeout=timeout).returncode == 0
+        merged = work_on_target(repo, wt, target, budget, git)
     except subprocess.TimeoutExpired:
         return "skip: unreadable"
+    if not merged and not wt["branch"]:
+        return "skip: detached" if budget() else DEADLINE_SKIP
 
     timeout = budget()
     if timeout is None:
@@ -645,14 +647,12 @@ def reap(repo: Path, wt: dict, dry_run: bool) -> tuple[bool, str]:
     --force is required on remove because a clean check and a removal are not
     atomic, and generated files reappear between them. `branch -d` is then
     deliberately the lowercase form: it re-runs the merged-check independently,
-    so losing that race costs a leftover branch rather than commits.
+    so a lost race or a squash merge costs a leftover branch, not commits.
     """
     path, branch, sha = wt["path"], wt["branch"], wt["head"]
     if dry_run:
-        return True, (
-            f"git -C {repo} worktree remove --force {path} && "
-            f"git -C {repo} branch -d {branch}"
-        )
+        command = f"git -C {repo} worktree remove --force {path}"
+        return True, (f"{command} && git -C {repo} branch -d {branch}" if branch else command)
 
     try:
         removal = git(repo, "worktree", "remove", "--force", path)
@@ -664,14 +664,14 @@ def reap(repo: Path, wt: dict, dry_run: bool) -> tuple[bool, str]:
         return False, detail
 
     try:
-        branch_removal = git(repo, "branch", "-d", branch)
+        kept = bool(branch) and git(repo, "branch", "-d", branch).returncode != 0
     except subprocess.TimeoutExpired:
         # Worktree is already gone; a hung branch delete must not turn a real
         # removal into a reported failure.
         note = " (branch kept: git timeout)"
         log(f"REAP repo={repo} path={path} branch={branch} sha={sha}{note}")
         return True, f"removed{note}"
-    branch_note = "" if branch_removal.returncode == 0 else " (branch kept: not merged)"
+    branch_note = " (branch kept: not merged)" if kept else ""
     log(f"REAP repo={repo} path={path} branch={branch} sha={sha}{branch_note}")
     return True, f"removed{branch_note}"
 

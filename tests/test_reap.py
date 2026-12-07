@@ -603,6 +603,8 @@ class GitFixtureTestCase(EnvIsolatedTestCase):
         super().setUp()
         os.environ["GIT_CONFIG_GLOBAL"] = "/dev/null"
         os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+        # Config passed in the environment outranks both, user hooks included.
+        os.environ["GIT_CONFIG_COUNT"] = "0"
         os.environ["GIT_TERMINAL_PROMPT"] = "0"
 
     def stub_process_observation(self):
@@ -828,12 +830,13 @@ class ClassifyTests(GitFixtureTestCase):
         )
         self.assertEqual(verdict, "skip: locked")
 
-    def test_detached_worktree_is_skip_detached(self):
+    def test_detached_worktree_with_a_local_only_commit_is_skip_detached(self):
         repo = self.tmp / "repo"
         _init_repo(repo)
         wt_path = self.tmp / "wt-detached"
         _run_git(["worktree", "add", "--detach", str(wt_path), "main"], repo)
-        wt = {"path": str(wt_path), "branch": None, "head": _rev_parse(repo, "main"),
+        _run_git(["commit", "--allow-empty", "-m", "local only"], wt_path)
+        wt = {"path": str(wt_path), "branch": None, "head": _rev_parse(wt_path, "HEAD"),
               "bare": False, "detached": True, "locked": False, "prunable": False}
         verdict = reap.classify(
             wt, repo, "main", [], self.tmp / "outside", "main", 14,
@@ -879,6 +882,98 @@ class ClassifyTests(GitFixtureTestCase):
             ignored_dirs=set(), ignored_prefixes=(), remaining_s=0,
         )
         self.assertEqual(verdict, "skip: deadline")
+
+
+class ClassifyLandedWithoutAncestryTests(GitFixtureTestCase):
+    """A squash or rebase merge leaves the branch off target's history and the
+    forge deletes its upstream: only the content says whether work is left."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = self.tmp / "repo"
+        _init_repo(self.repo)
+        origin = self.tmp / "origin.git"
+        _run_git(["-c", "init.defaultBranch=main", "init", "--bare", str(origin)], self.tmp)
+        _run_git(["remote", "add", "origin", str(origin)], self.repo)
+        _run_git(["push", "-u", "origin", "main"], self.repo)
+
+    def _pushed_branch(self, name: str) -> Path:
+        wt_path = self.tmp / name
+        _run_git(["worktree", "add", "-b", name, str(wt_path)], self.repo)
+        for n in (1, 2):
+            (wt_path / f"{n}.txt").write_text(f"{name} {n}\n")
+            _run_git(["add", f"{n}.txt"], wt_path)
+            _run_git(["commit", "-m", f"{name} {n}"], wt_path)
+        _run_git(["push", "-u", "origin", name], wt_path)
+        return wt_path
+
+    def _land(self, name: str, squash: bool = True) -> None:
+        (self.repo / "other.txt").write_text("other work\n")
+        _run_git(["add", "other.txt"], self.repo)
+        _run_git(["commit", "-m", "other work"], self.repo)
+        if squash:
+            _run_git(["merge", "--squash", name], self.repo)
+            _run_git(["commit", "-m", f"{name} (#1)"], self.repo)
+        else:
+            _run_git(["cherry-pick", f"main..{name}"], self.repo)
+        # Target rewriting the same lines afterwards is what defeats a no-op merge test.
+        (self.repo / "1.txt").write_text("rewritten on main\n")
+        _run_git(["commit", "-am", "later"], self.repo)
+        self._delete_remote_branch(name)
+
+    def _delete_remote_branch(self, name: str) -> None:
+        _run_git(["push", "origin", "main", f":{name}"], self.repo)
+        _run_git(["fetch", "--prune"], self.repo)
+
+    def _wt(self, wt_path: Path, branch: str | None) -> dict:
+        return {"path": str(wt_path), "branch": branch, "head": _rev_parse(wt_path, "HEAD"),
+                "bare": False, "detached": branch is None, "locked": False, "prunable": False}
+
+    def _classify(self, wt_path: Path, branch: str | None = None) -> str:
+        return reap.classify(
+            self._wt(wt_path, branch), self.repo, "origin/main", [], self.tmp / "outside",
+            "origin/main", 14, ignored_dirs=set(), ignored_prefixes=(),
+        )
+
+    def test_squash_merged_branch_with_upstream_gone_is_reap(self):
+        wt_path = self._pushed_branch("squashed")
+        self._land("squashed")
+        self.assertEqual(self._classify(wt_path, "squashed"), reap.REAP)
+
+    def test_rebase_merged_branch_with_upstream_gone_is_reap(self):
+        wt_path = self._pushed_branch("rebased")
+        self._land("rebased", squash=False)
+        self.assertEqual(self._classify(wt_path, "rebased"), reap.REAP)
+
+    def test_squash_merged_branch_with_an_extra_local_commit_is_needs_push(self):
+        wt_path = self._pushed_branch("squashed")
+        self._land("squashed")
+        (wt_path / "3.txt").write_text("after the merge\n")
+        _run_git(["add", "3.txt"], wt_path)
+        _run_git(["commit", "-m", "follow-up"], wt_path)
+        self.assertEqual(self._classify(wt_path, "squashed"), "needs-push")
+
+    def test_closed_unmerged_branch_with_upstream_gone_is_needs_push(self):
+        wt_path = self._pushed_branch("closed")
+        self._delete_remote_branch("closed")
+        self.assertEqual(self._classify(wt_path, "closed"), "needs-push")
+
+    def _detached_on_remote_ref(self) -> Path:
+        self._pushed_branch("review")
+        wt_path = self.tmp / "wt-review"
+        _run_git(["worktree", "add", "--detach", str(wt_path), "origin/review"], self.repo)
+        return wt_path
+
+    def test_detached_head_on_a_remote_ref_is_reap(self):
+        self.assertEqual(self._classify(self._detached_on_remote_ref()), reap.REAP)
+
+    def test_removing_a_detached_tree_deletes_no_branch(self):
+        wt_path = self._detached_on_remote_ref()
+        wt = self._wt(wt_path, None)
+        self.assertEqual(reap.reap(self.repo, wt, dry_run=True),
+                         (True, f"git -C {self.repo} worktree remove --force {wt_path}"))
+        self.assertEqual(reap.reap(self.repo, wt, dry_run=False), (True, "removed"))
+        self.assertFalse(wt_path.exists())
 
 
 class ClassifySelfInUseSymlinkTests(EnvIsolatedTestCase):

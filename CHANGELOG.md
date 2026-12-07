@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `reap` counts a squash- or rebase-merged branch as merged when `git cherry` matches its commits to the merge target, instead of reporting it `needs-push` once its remote branch is deleted. Its branch is still kept, because `git branch -d` accepts ancestry only.
+- `reap` removes a clean detached worktree whose HEAD is reachable from the merge target or a remote-tracking ref, and deletes no branch for it. A detached HEAD on a local-only commit is still `skip: detached`.
+
 ## [1.0.0rc7] - 2026-12-08
 
 ### Added
