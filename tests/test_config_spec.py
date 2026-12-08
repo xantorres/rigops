@@ -208,6 +208,16 @@ class UnknownKeyTests(CliCase):
         self.assertNotIn("watch_projects.free", proc.stderr)
         self.assertIn("config: OK", proc.stdout)
 
+    def test_redaction_keys_read_by_the_git_hooks_check_clean(self):
+        proc = self.run_cmd(["config", "check"], {"redaction": {
+            "owners": ["someone"],
+            "hosts": ["github.com", "ssh.github.com"],
+            "private_owners": [],
+        }})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("unknown config key", proc.stderr)
+        self.assertIn("config: OK", proc.stdout)
+
     def test_unknown_keys_print_nothing_at_runtime(self):
         cfg = {"zzz": 1, "doctor": {"nope": 1}}
         for args in (["tax"], ["ledger", "diff"], ["hook", "session-start"]):

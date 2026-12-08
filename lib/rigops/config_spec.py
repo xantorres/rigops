@@ -279,6 +279,12 @@ SPEC: tuple[Key, ...] = (
     _k("eval.endpoint", STRING, "", "Base URL of the OpenAI-compatible API."),
     _k("eval.model", STRING, "", "Model id sent with every request."),
     _k("eval.api_key_env", STRING, "", "Name of the env var holding the bearer token."),
+    _k("redaction.owners", STRINGS, UNSET,
+       "Remote owners the git-hook redaction guard scans; read by the hooks, not rigops."),
+    _k("redaction.hosts", STRINGS, UNSET,
+       "Remote hosts those owners are matched on; read by the hooks, not rigops."),
+    _k("redaction.private_owners", STRINGS, UNSET,
+       "Owners on those hosts known private, kept out of scope; read by the hooks, not rigops."),
 )
 
 REMOVED: dict[str, str] = {

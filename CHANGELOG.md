@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `redaction.owners`, `redaction.hosts` and `redaction.private_owners` are known config keys, so `rigops config check` and `doctor` stop reporting `redaction` as unknown. The git hooks read them; rigops does not.
+
 ## [1.0.0rc6] - 2026-12-08
 
 ### Added

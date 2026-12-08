@@ -448,6 +448,9 @@ Every key the code reads. "none" means no built-in default: the key is absent un
 | `eval.endpoint` | string | `""` | Base URL of the OpenAI-compatible API. |
 | `eval.model` | string | `""` | Model id sent with every request. |
 | `eval.api_key_env` | string | `""` | Name of the env var holding the bearer token. |
+| `redaction.owners` | array of string | none | Remote owners the git-hook redaction guard scans; read by the hooks, not rigops. |
+| `redaction.hosts` | array of string | none | Remote hosts those owners are matched on; read by the hooks, not rigops. |
+| `redaction.private_owners` | array of string | none | Owners on those hosts known private, kept out of scope; read by the hooks, not rigops. |
 
 ## See also
 
