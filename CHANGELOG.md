@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0rc6] - 2026-12-08
+
 ### Added
 
 - `doctor.pointers.exclude_sources` takes globs of scanned files the pointer check skips, so a clone of someone else's project no longer reports their model ids and paths as yours.
