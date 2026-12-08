@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The pointer check's built-in model list knows `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` and `claude-fable-5-2`.
+- The cause classifier stops blaming a failure on an earlier run where it can tell the two apart. A job killed by SIGTERM or SIGKILL is `unknown`, and a log that marks its runs (`=====`, `[time] start:` or `[time] waiting:` headers, `[time] exit N` footers) is read from the current run only. An unmarked log is still read as its last 40 lines.
 
 ## [1.0.0rc5] - 2026-12-02
 

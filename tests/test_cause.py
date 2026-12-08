@@ -72,6 +72,44 @@ class ClassifyDefectTests(unittest.TestCase):
             tail = tail_of(path, now=path.stat().st_mtime, max_age_h=1.0)
         self.assertEqual(classify(1, tail), "unknown")
 
+    def test_run_markers_bound_the_current_run(self):
+        import tempfile
+
+        earlier = (
+            "[2026-01-01T09:00:00+0000] start: sync\n"
+            "  feed failed: rate-limited\n"
+            "[2026-01-01T09:05:00+0000] exit 0\n"
+        )
+        cases = [
+            ("hung", "[2026-01-02T08:00:00+0000] waiting: network down\n"
+                     "[2026-01-02T08:01:00+0000] start: sync\n", "unknown"),
+            ("never started", "[2026-01-02T08:00:00+0000] network unreachable; not running\n",
+             "unknown"),
+            ("killed before the next one",
+             "[2026-01-02T08:00:00+0000] start: sync\n  feed failed: rate-limited\n"
+             "[2026-01-03T08:00:00+0000] start: sync\n", "unknown"),
+            ("header only", "===== sync 2026-01-02 =====\n", "unknown"),
+            ("killed, then never started",
+             "[2026-01-02T08:00:00+0000] start: sync\n  feed failed: rate-limited\n"
+             "[2026-01-03T08:00:00+0000] waiting: network down\n"
+             "[2026-01-03T08:10:00+0000] network unreachable; not running\n", "unknown"),
+            ("wrote nothing", "", "unknown"),
+            ("failed", "[2026-01-02T08:00:00+0000] start: sync\nUnable to connect\n"
+                       "[2026-01-02T08:01:00+0000] exit 1\n", "network"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.log"
+            for name, current, expected in cases:
+                with self.subTest(name):
+                    path.write_text(earlier + current)
+                    tail = tail_of(path, now=path.stat().st_mtime, max_age_h=1.0)
+                    self.assertEqual(classify(1, tail), expected)
+
+    def test_a_killed_run_is_unknown_whatever_the_log(self):
+        for status in (9, 15):
+            self.assertEqual(classify(status, "rate limit\nNot logged in"), "unknown")
+        self.assertEqual(classify(15 << 8, "rate limit"), "quota")
+
     def test_latest_probe_line_wins(self):
         text = "claude-auth-probe: FAIL (network): x\nclaude-auth-probe: FAIL (auth): y"
         self.assertEqual(classify(1, text), "auth")

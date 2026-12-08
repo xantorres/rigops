@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import signal
 from pathlib import Path
 
 CAUSES = ("auth", "quota", "network", "deterministic", "unknown")
@@ -16,6 +17,9 @@ _NETWORK_RE = re.compile(
 )
 _DETERMINISTIC_RE = re.compile(r"command not found|commit\.subject-type", re.I)
 _DETERMINISTIC_EXITS = (126, 127)
+_KILL_STATUSES = (signal.SIGKILL, signal.SIGTERM)
+_RUN_START_RE = re.compile(r"=====|\[[\d:T+-]+\] (?:start|waiting): ")
+_RUN_EXIT_RE = re.compile(r"\[[\d:T+-]+\] exit (\d+)$")
 
 
 def classify(exit_code, log_tail) -> str:
@@ -23,6 +27,8 @@ def classify(exit_code, log_tail) -> str:
 
     Pure. A cause that no signal names is "unknown", which keeps today's behaviour.
     """
+    if exit_code in _KILL_STATUSES:
+        return "unknown"  # a raw wait status below 256 is a signal: the log cannot say why
     if isinstance(exit_code, int) and exit_code > 255 and exit_code % 256 == 0:
         exit_code //= 256  # launchctl reports the raw wait status
     text = log_tail or ""
@@ -46,7 +52,7 @@ def classify(exit_code, log_tail) -> str:
 
 
 def tail_of(path, *, now: float, max_age_h: float, lines: int = 40, max_bytes: int = 16384) -> str:
-    """Last lines of a job log, or "" when it is missing or older than max_age_h.
+    """Last lines of the log's current run, or "" when it is missing or older than max_age_h.
 
     A log untouched for longer than the job's cadence cannot describe the run
     that just failed, so it is ignored instead of misclassifying it.
@@ -63,9 +69,12 @@ def tail_of(path, *, now: float, max_age_h: float, lines: int = 40, max_bytes: i
         return ""
     kept = data.decode("utf-8", "replace").splitlines()[-lines:]
     for i in range(len(kept) - 1, -1, -1):
-        if kept[i].startswith("====="):
-            kept = kept[i + 1:] or kept
-            break
+        if _RUN_START_RE.match(kept[i]):
+            return "\n".join(kept[i:])
+        ended = _RUN_EXIT_RE.match(kept[i])
+        # A closing non-zero exit is the failing run's own; any other exit ended an earlier run.
+        if ended and (i < len(kept) - 1 or ended[1] == "0"):
+            return "\n".join(kept[i + 1:])
     return "\n".join(kept)
 
 
