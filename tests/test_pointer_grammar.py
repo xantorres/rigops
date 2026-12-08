@@ -7,7 +7,9 @@ from rigops.doctor.pointer_grammar import (
     AGENT_BULLET_RE,
     AGENT_HEADING_RE,
     AGENT_RE,
+    DEFAULT_MODELS,
     MCP_RE,
+    MODEL_RE,
     PATH_RE,
     RELATIVE_LINK_RE,
     SKILL_RE,
@@ -178,6 +180,19 @@ class McpReTests(unittest.TestCase):
 
     def test_name_may_start_with_a_digit_or_capital(self):
         self.assertEqual(captures(MCP_RE, "`Slack` MCP and `9router` MCP"), ["Slack", "9router"])
+
+
+class DefaultModelsTests(unittest.TestCase):
+    def test_current_family_ids_are_known(self):
+        for model in ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
+                      "claude-fable-5-2"):
+            with self.subTest(model=model):
+                self.assertIn(model, DEFAULT_MODELS)
+
+    def test_every_default_is_a_model_pointer_shape(self):
+        for model in DEFAULT_MODELS:
+            with self.subTest(model=model):
+                self.assertEqual(MODEL_RE.findall(model), [model])
 
 
 if __name__ == "__main__":
