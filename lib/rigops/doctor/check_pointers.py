@@ -18,6 +18,7 @@ a note is always a claim that it exists.
 
 from __future__ import annotations
 
+import fnmatch
 import glob
 import json
 from pathlib import Path
@@ -65,7 +66,10 @@ def _cfg(cfg, key, default):
 
 
 def _sources(cfg):
-    return source_files(_cfg(cfg, "sources", DEFAULT_SOURCES))
+    paths, missing = source_files(_cfg(cfg, "sources", DEFAULT_SOURCES))
+    excluded = [str(core.expand(p)) for p in _cfg(cfg, "exclude_sources", [])]
+    kept = [p for p in paths if not any(fnmatch.fnmatchcase(str(p), x) for x in excluded)]
+    return kept, missing
 
 
 def source_files(patterns):

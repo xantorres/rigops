@@ -405,6 +405,7 @@ Every key the code reads. "none" means no built-in default: the key is absent un
 | `doctor.memory.index_max_bytes` | integer | `20000` | Byte cap for a memory index. |
 | `doctor.mcp.stdio_allow` | array of string | `[]` | stdio MCP server names the mcp check accepts. |
 | `doctor.pointers.sources` | array of string | none | Files the pointer check scans; unset uses a built-in list. |
+| `doctor.pointers.exclude_sources` | array of string | `[]` | Globs of scanned files to skip, such as a clone of someone else's project. |
 | `doctor.pointers.skill_roots` | array of string | none | Roots skills resolve against; unset uses a built-in list. |
 | `doctor.pointers.agent_roots` | array of string | none | Roots agents resolve against; unset uses a built-in list. |
 | `doctor.pointers.memory_roots` | array of string | none | Roots a memory note's paths must resolve under; unset uses a built-in list. |

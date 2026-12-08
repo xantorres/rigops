@@ -448,6 +448,36 @@ class CheckPointersRootTests(unittest.TestCase):
         self.assertEqual([f for f in findings if f.key.startswith("root:")], [])
 
 
+class CheckPointersExcludeSourcesTests(unittest.TestCase):
+    """A clone of someone else's project names models and paths that are not ours."""
+
+    def _models(self, **pointer_overrides):
+        with tempfile.TemporaryDirectory() as tmp:
+            for repo in ("ours", "vendored"):
+                (Path(tmp) / repo).mkdir()
+                (Path(tmp) / repo / "CLAUDE.md").write_text(f"use claude-opus-0-{repo}\n")
+            pointers = {"sources": [f"{tmp}/*/CLAUDE.md"], "known_models": []}
+            pointers.update({k: [v.format(tmp=tmp) for v in vs]
+                             for k, vs in pointer_overrides.items()})
+            findings = check_pointers.run({"doctor": {"pointers": pointers}})
+        return sorted(f.key.split(":")[1] for f in findings if f.key.startswith("model:"))
+
+    def test_unset_scans_every_matched_source(self):
+        self.assertEqual(self._models(), ["claude-opus-0-ours", "claude-opus-0-vendored"])
+
+    def test_an_excluded_glob_drops_the_matching_sources(self):
+        self.assertEqual(
+            self._models(exclude_sources=["{tmp}/vendored/*"]),
+            ["claude-opus-0-ours"],
+        )
+
+    def test_an_exclude_that_matches_nothing_is_silent(self):
+        self.assertEqual(
+            self._models(exclude_sources=["{tmp}/absent/*"]),
+            ["claude-opus-0-ours", "claude-opus-0-vendored"],
+        )
+
+
 class CheckPointersMemoryTests(unittest.TestCase):
     """The fact store is checked; only the session transcripts under it are ignored."""
 

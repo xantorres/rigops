@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `doctor.pointers.exclude_sources` takes globs of scanned files the pointer check skips, so a clone of someone else's project no longer reports their model ids and paths as yours.
+
 ### Fixed
 
 - The pointer check's built-in model list knows `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` and `claude-fable-5-2`.
@@ -74,6 +78,7 @@ No code change since 1.0.0rc2.
 - New keys: `reaper.dev_server_sweep` (default `false`), `reaper.dev_server_min_age_s` (default `10800`) and `reaper.dev_server_patterns` (unset uses a built-in list of dev and watch commands; setting it replaces that list). With the defaults `reap --procs-only` signals no dev server.
 - New keys, all inert by default: `doctor.stale_slack` (`{}`), `doctor.session_stamps` (`[]`), `doctor.backlog_append` (`false`) and `doctor.memory.index_line_max_chars` (`0`).
 - `doctor` exits `1` for a read-only agent that grants Bash with no `bash_reason:` line.
+- New key, inert by default: `doctor.pointers.exclude_sources` (`[]`).
 
 ## [1.0.0rc1] - 2026-11-27
 

@@ -206,6 +206,8 @@ SPEC: tuple[Key, ...] = (
     _k("doctor.mcp.stdio_allow", STRINGS, [], "stdio MCP server names the mcp check accepts."),
     _k("doctor.pointers.sources", STRINGS, UNSET,
         "Files the pointer check scans; unset uses a built-in list."),
+    _k("doctor.pointers.exclude_sources", STRINGS, [],
+        "Globs of scanned files to skip, such as a clone of someone else's project."),
     _k("doctor.pointers.skill_roots", STRINGS, UNSET,
         "Roots skills resolve against; unset uses a built-in list."),
     _k("doctor.pointers.agent_roots", STRINGS, UNSET,
