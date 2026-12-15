@@ -181,7 +181,8 @@ Config for `rigops reap` (see [SAFETY.md](SAFETY.md) for the kill/removal guards
 
 - `roots` (`array<string>`, default `[]`) - trees scanned for repositories. A repository is any directory with a `.git` directory two levels under a root (a `group/repo` layout). With no roots configured and no `--root`, `rigops reap` prints one line to stderr naming the config path and exits 0 without scanning; `--repo` still works.
 - `sessions_dir` (`string`, default `~/.claude/sessions`) - directory of live-session JSON files (`{"pid": N, "cwd": "..."}`). A worktree whose cwd is claimed by a live session (pid still alive) is never touched. A missing directory just disables this extra guard; it isn't an error.
-- `grace_days` (`int`, default `14`) - an unmerged branch with no unpushed commits becomes reap-eligible once its tip commit is older than this.
+- `grace_days` (`int`, default `14`) - an unmerged branch with no unpushed commits becomes reap-eligible once its tip commit is older than this. With `archive` on, it is also the number of days a tree must go without a commit, a checkout or an edit to a changed or untracked file before it is archived, and an unmerged clean tree waits for that as well.
+- `archive` (`bool`, default `false`) - a tree kept only for its unsaved work (`needs-push`, `skip: dirty`, `skip: detached` on a local commit, or `skip: precious` past `grace_days`) is archived and removed instead, with the verdict `archive`; a merged tree whose only hold is a precious file is archived at once. Uncommitted and untracked files, minus `ignored_untracked_*` paths and gitignored files, become a snapshot commit on top of HEAD; the ref `refs/rigops/reaped/<date>/<branch or directory>` (`-2`, `-3` on a repeat) points at it; and each `precious` file that the primary checkout lacks or holds differently is copied to `<state dir>/reaped/<repo>/<date>/<name>/` (directories `0700`, files `0600`). The branch goes only through `git branch -d`, as for any removal. A tree with an ignored nested repository is never archived, and an archive that fails keeps its tree and makes the run exit `2`. The report prints the ref, the backups and a restore command; `--json` carries them as `archived`. List the refs with `git for-each-ref refs/rigops/reaped` and delete one with `git update-ref -d <ref>`. Anything but a JSON boolean exits 2 with an error naming the key.
 - `max_kills_per_tree` (`int`, default `20`) - more matched processes under one worktree than this means the match isn't trusted: no signals sent, no removal attempted, for that tree.
 - `orphan_min_age_s` (`int`, default `172800`, 48h) - minimum runtime before a launchd-reparented, `node_modules`-rooted build daemon counts as orphaned rather than still doing real work.
 - `orphan_sweep` (`bool`, default `false`) - the orphan-daemon sweep (see `orphan_min_age_s`) runs only when this is `true`; otherwise reap never looks for or signals orphans. Anything but a JSON boolean exits 2 with an error naming the key.
@@ -199,6 +200,7 @@ Config for `rigops reap` (see [SAFETY.md](SAFETY.md) for the kill/removal guards
     "roots": ["~/projects"],
     "sessions_dir": "~/.claude/sessions",
     "grace_days": 14,
+    "archive": false,
     "max_kills_per_tree": 20,
     "orphan_min_age_s": 172800,
     "orphan_sweep": false,
@@ -417,7 +419,8 @@ Every key the code reads. "none" means no built-in default: the key is absent un
 | `doctor.pointers.known_models` | array of string | none | Model ids the pointer check accepts; unset uses a built-in list. |
 | `reaper.roots` | array of string | `[]` | Trees scanned for repositories. |
 | `reaper.sessions_dir` | string | `"~/.claude/sessions"` | Directory of live-session JSON files. |
-| `reaper.grace_days` | integer | `14` | Age of an unmerged branch tip before it is reapable. |
+| `reaper.grace_days` | integer | `14` | Age of an unmerged branch tip before it is reapable; with reaper.archive, days idle before a tree is archived. |
+| `reaper.archive` | boolean | `false` | Keep the work of a tree idle past grace_days as a ref, then remove it. |
 | `reaper.max_kills_per_tree` | integer | `20` | More matched processes than this under one worktree stops the reap. |
 | `reaper.orphan_min_age_s` | integer | `172800` | Minimum runtime before a build daemon counts as orphaned. |
 | `reaper.orphan_sweep` | boolean | `false` | Run the orphan-daemon sweep. |

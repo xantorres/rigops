@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from rigops import procgroup, reap, reap_procs, state
+from rigops import procgroup, reap, reap_procs, reap_report, state
 
 # Resolved before any test rewrites the environment: the log the operator's own
 # reaper runs append to, which no test may touch.
@@ -1186,8 +1186,8 @@ class DirSizeBudgetTests(EnvIsolatedTestCase):
             seen["timeout"] = kwargs.get("timeout")
             return types.SimpleNamespace(returncode=0, stdout="8\t/x\n")
 
-        self.addCleanup(setattr, reap, "subprocess", reap.subprocess)
-        reap.subprocess = types.SimpleNamespace(
+        self.addCleanup(setattr, reap_report, "subprocess", reap_report.subprocess)
+        reap_report.subprocess = types.SimpleNamespace(
             run=record, TimeoutExpired=subprocess.TimeoutExpired,
         )
         size = reap.dir_size(Path("/x"), timeout=17)

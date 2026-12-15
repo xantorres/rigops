@@ -146,6 +146,11 @@ def main(argv: list[str] | None = None) -> int:
     if problem:
         print(f"error: {problem}", file=sys.stderr)
         return 2
+    args.archive = rigops_config.get(cfg, "reaper.archive", False)
+    problem = reap_guards.bool_setting_error("reaper.archive", args.archive)
+    if problem:
+        print(f"error: {problem}", file=sys.stderr)
+        return 2
     if args.procs_only:
         return _procs_only(args, cfg)
     if not roots and not args.repo and (args.apply or not args.dry_run):
@@ -161,6 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args.precious = tuple(rigops_config.get(cfg, "reaper.precious", []))
+    args.archive_dir = state.state_dir() / "reaped" if args.archive else None
 
     if args.apply:
         rigops_config.require_private(rigops_config.config_path())

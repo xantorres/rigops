@@ -229,7 +229,11 @@ SPEC: tuple[Key, ...] = (
     _k("reaper.roots", STRINGS, [], "Trees scanned for repositories."),
     _k("reaper.sessions_dir", STRING, "~/.claude/sessions",
         "Directory of live-session JSON files."),
-    _k("reaper.grace_days", INT, 14, "Age of an unmerged branch tip before it is reapable."),
+    _k("reaper.grace_days", INT, 14,
+        "Age of an unmerged branch tip before it is reapable; with reaper.archive, "
+        "days idle before a tree is archived."),
+    _k("reaper.archive", BOOL, False,
+        "Keep the work of a tree idle past grace_days as a ref, then remove it."),
     _k("reaper.max_kills_per_tree", INT, 20,
         "More matched processes than this under one worktree stops the reap."),
     _k("reaper.orphan_min_age_s", INT, 172800,

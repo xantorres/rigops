@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `reaper.archive` (default `false`) lets `reap` remove a worktree whose uncommitted edits, unpushed commits, detached commits or `.env` would otherwise keep it forever, once it has seen no commit, checkout or edit for `grace_days`. Its work is kept first: edits and untracked files as a snapshot commit, everything under `refs/rigops/reaped/<date>/<name>`, and a precious file the primary checkout lacks or holds differently copied to the state directory. The report prints the ref and a restore command. With it on, an unmerged clean tree also waits for `grace_days` of inactivity rather than its tip commit's age.
+
 ### Fixed
 
 - `reap` counts a squash- or rebase-merged branch as merged when `git cherry` matches its commits to the merge target, instead of reporting it `needs-push` once its remote branch is deleted. Its branch is still kept, because `git branch -d` accepts ancestry only.
@@ -93,6 +97,7 @@ No code change since 1.0.0rc2.
 - New keys, all inert by default: `doctor.stale_slack` (`{}`), `doctor.session_stamps` (`[]`), `doctor.backlog_append` (`false`) and `doctor.memory.index_line_max_chars` (`0`).
 - `doctor` exits `1` for a read-only agent that grants Bash with no `bash_reason:` line.
 - New key, inert by default: `doctor.pointers.exclude_sources` (`[]`).
+- New key, inert by default: `reaper.archive` (`false`). With it off, `reaper.grace_days` means what it did.
 
 ## [1.0.0rc1] - 2026-11-27
 

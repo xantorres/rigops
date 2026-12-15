@@ -26,7 +26,8 @@ A worktree is removed only when every one of these holds:
 
 A worktree with commits found nowhere else -- no upstream and unmerged, or
 ahead of its upstream -- is never removed regardless of age; it is reported
-under `needs-push` instead.
+under `needs-push` instead. With reaper.archive on, such a tree, or a dirty
+one, idle past --grace-days is archived to a ref first (reap_archive).
 
 Registrations whose directory is already gone are pruned unconditionally;
 there is nothing on disk left to lose.
@@ -48,6 +49,7 @@ from typing import Any
 
 from rigops import procgroup
 from rigops.errors import RigopsError
+from rigops.reap_archive import archive_tree, idle_check, nested_repo
 from rigops.reap_guards import (
     PRECIOUS_PATTERNS,
     is_ignored_untracked,
@@ -76,7 +78,16 @@ from rigops.reap_procs import (  # noqa: F401
     removal_blockers,
     verify_pid,
 )
-from rigops.reap_report import PRUNE, REAP, render, top_level_entries, worktrees_left
+from rigops.reap_report import (
+    ARCHIVE,
+    PRUNE,
+    REAP,
+    age_days,
+    dir_size,
+    render,
+    top_level_entries,
+    worktrees_left,
+)
 
 # Candidate merge targets, most authoritative first. A repository that resolves
 # none of these is skipped whole: without a target there is no merged-check, and
@@ -178,24 +189,6 @@ def git_error(stderr: str) -> str:
             return line
     return lines[-1]
 
-
-def dir_size(path: Path, timeout: int = 120) -> int:
-    """Apparent size on disk. Copy-on-write clones inflate this, so treat the
-    total as an upper bound on what a removal actually frees.
-
-    The caller passes a timeout already clamped to the run deadline: `du` on a
-    cold or networked tree is as capable of outliving the deadline as any of
-    the git calls around it.
-    """
-    try:
-        proc = subprocess.run(
-            ["du", "-sk", str(path)], capture_output=True, text=True, timeout=timeout, check=False
-        )
-        if proc.returncode == 0:
-            return int(proc.stdout.split()[0]) * 1024
-    except (subprocess.TimeoutExpired, ValueError, IndexError):
-        pass
-    return 0
 
 
 def _has_git_dir(path: Path) -> bool:
@@ -321,22 +314,6 @@ def stale_worktree_dirs(repo: Path, registered_paths: set[str],
     return stale
 
 
-def age_days(path: Path) -> int | None:
-    """Days since the worktree directory was created.
-
-    Taken from the filesystem rather than a creation log: it needs no hook, it
-    cannot drift out of sync, and it already covers worktrees that existed
-    before this tool did. Purely informational -- age never authorizes a
-    removal, so falling back to None costs only a column in the report.
-    """
-    try:
-        st = path.stat()
-    except OSError:
-        return None
-    created = getattr(st, "st_birthtime", st.st_mtime)
-    return int((datetime.now(timezone.utc).timestamp() - created) / 86400)
-
-
 def resolve_target(repo: Path, timeout: int = 120,
                    remaining_s: float | None = None) -> str | None:
     """First merge candidate whose commit exists, within the run deadline.
@@ -443,7 +420,8 @@ def commit_age_days(repo: Path, sha: str, timeout: int = 120) -> int | None:
 def classify(wt: dict, repo: Path, target: str, live: list[Path], self_cwd: Path,
              default_branch_ref: str, grace_days: int, ignored_dirs: set[str],
              ignored_prefixes: tuple[str, ...], remaining_s: float | None = None,
-             precious: tuple[str, ...] | list[str] = PRECIOUS_PATTERNS) -> str:
+             precious: tuple[str, ...] | list[str] = PRECIOUS_PATTERNS,
+             archive: bool = False) -> str:
     wt.pop("precious_file", None)
     wt.pop("ignored_files", None)
     if wt["prunable"]:
@@ -472,6 +450,7 @@ def classify(wt: dict, repo: Path, target: str, live: list[Path], self_cwd: Path
     def budget() -> int | None:
         return clamp_timeout(120, remaining_after(remaining_s, started))
 
+    stale = idle_check(archive, path, grace_days, git, budget, ignored_dirs, ignored_prefixes)
     if budget() is None:
         return DEADLINE_SKIP
     try:
@@ -479,20 +458,20 @@ def classify(wt: dict, repo: Path, target: str, live: list[Path], self_cwd: Path
     except subprocess.TimeoutExpired:
         return "skip: unreadable"
     if not merged and not wt["branch"]:
-        return "skip: detached" if budget() else DEADLINE_SKIP
+        return (ARCHIVE if stale() else "skip: detached") if budget() else DEADLINE_SKIP
 
     timeout = budget()
     if timeout is None:
         return DEADLINE_SKIP
     if has_unpushed_commits(repo, path, merged, timeout=timeout):
-        return "needs-push"
+        return ARCHIVE if stale() else "needs-push"
 
     if not merged:
         timeout = budget()
         if timeout is None:
             return DEADLINE_SKIP
         age = commit_age_days(repo, wt["head"], timeout=timeout) if wt["head"] else None
-        if age is None or age <= grace_days:
+        if age is None or age <= grace_days or (archive and not stale()):
             return "skip: unmerged"
 
     timeout = budget()
@@ -510,7 +489,7 @@ def classify(wt: dict, repo: Path, target: str, live: list[Path], self_cwd: Path
             return DEADLINE_SKIP
         if worktree_has_real_changes(path, status, default_branch_ref,
                                      ignored_dirs, ignored_prefixes, timeout=timeout):
-            return "skip: dirty"
+            return ARCHIVE if stale() else "skip: dirty"
 
     timeout = budget()
     if timeout is None:
@@ -521,6 +500,9 @@ def classify(wt: dict, repo: Path, target: str, live: list[Path], self_cwd: Path
         return "skip: unreadable"
     files = [f for f in ignored.split("\0") if f]
     hit = precious_path(files, ignored_dirs, ignored_prefixes, precious)
+    if hit and archive and (merged or stale()) and not nested_repo(files, ignored_dirs,
+                                                                     ignored_prefixes):
+        return ARCHIVE
     if hit:
         wt["precious_file"] = hit
         log(f"SKIP-PRECIOUS tree={wt_path_str} file={hit} key=reaper.precious")
@@ -533,7 +515,8 @@ def classify(wt: dict, repo: Path, target: str, live: list[Path], self_cwd: Path
 def scan_repo(repo: Path, live: list[Path], self_cwd: Path, fetch: bool, grace_days: int,
               ignored_dirs: set[str], ignored_prefixes: tuple[str, ...],
               remaining_s: float | None = None,
-              precious: tuple[str, ...] | list[str] = PRECIOUS_PATTERNS) -> dict:
+              precious: tuple[str, ...] | list[str] = PRECIOUS_PATTERNS,
+              archive: bool = False) -> dict:
     scan_start = time.monotonic()
     result = {"repo": str(repo), "target": None, "default_branch": None, "worktrees": [],
               "note": None, "timed_out": False, "listing_ok": True, "listing_skipped": False}
@@ -623,11 +606,12 @@ def scan_repo(repo: Path, live: list[Path], self_cwd: Path, fetch: bool, grace_d
             wt, repo, target, live, self_cwd, default_branch_ref, grace_days,
             ignored_dirs, ignored_prefixes,
             remaining_s=remaining_after(remaining_s, scan_start), precious=precious,
+            archive=archive,
         )
         if wt["verdict"] == DEADLINE_SKIP:
             result["timed_out"] = True
         wt["size"] = 0
-        if wt["verdict"] == REAP:
+        if wt["verdict"] in (REAP, ARCHIVE):
             size_timeout = budget()
             if size_timeout is None:
                 result["timed_out"] = True
@@ -698,6 +682,7 @@ def refresh_verdict(wt: dict, res: dict, opts: Any, self_cwd: Path,
         opts.ignored_untracked_dirs, opts.ignored_untracked_prefixes,
         remaining_s=remaining_after(remaining_s, started),
         precious=getattr(opts, "precious", PRECIOUS_PATTERNS),
+        archive=getattr(opts, "archive", False),
     )
 
 
@@ -744,6 +729,7 @@ def run(opts: Any) -> int:
             ignored_prefixes=opts.ignored_untracked_prefixes,
             remaining_s=remaining_after(opts.deadline_s, run_start),
             precious=getattr(opts, "precious", PRECIOUS_PATTERNS),
+            archive=getattr(opts, "archive", False),
         ))
 
     snap = ps_snapshot()
@@ -778,7 +764,8 @@ def run(opts: Any) -> int:
     def verdict_changed(wt: dict, res: dict, tree: str) -> bool:
         fresh = refresh_verdict(wt, res, opts, self_cwd,
                                 remaining_after(opts.deadline_s, run_start))
-        if fresh == REAP:
+        if fresh in (REAP, ARCHIVE):
+            wt["verdict"] = fresh
             return False
         wt["verdict"] = fresh
         wt["applied"] = {"removed": False, "detail": f"verdict changed: {fresh}"}
@@ -793,7 +780,7 @@ def run(opts: Any) -> int:
     for res in results:
         repo = Path(res["repo"])
         res["kills"] = []
-        targets = [w for w in res["worktrees"] if w["verdict"] == REAP]
+        targets = [w for w in res["worktrees"] if w["verdict"] in (REAP, ARCHIVE)]
         for wt in targets:
             tree = str(Path(wt["path"]))
             # Uniform report shape for every reap-verdict worktree; the
@@ -835,7 +822,13 @@ def run(opts: Any) -> int:
                     continue  # judged again: the kill wait can leave new work behind
                 if not opts.dry_run and wt.get("ignored_files"):
                     log(f"REAP-IGNORED tree={tree} files={','.join(wt['ignored_files'])}")
-                ok, detail = reap(repo, wt, opts.dry_run)
+                ok, detail = True, ""
+                if wt["verdict"] == ARCHIVE:
+                    t = clamp_timeout(120, remaining_after(opts.deadline_s, run_start))
+                    ok, detail = archive_tree(repo, wt, git, opts, t)
+                if ok:
+                    ok, removal = reap(repo, wt, opts.dry_run)
+                    detail = f"{detail}; {removal}" if detail else removal
                 wt["applied"] = {"removed": ok and not opts.dry_run, "detail": detail}
                 prefix = "would run" if opts.dry_run else ("ok" if ok else "FAILED")
                 if not opts.json:
@@ -865,7 +858,8 @@ def run(opts: Any) -> int:
             emit_preview(kr)
 
         wt_verdicts = (w["verdict"] for w in res["worktrees"])
-        if opts.apply and not opts.dry_run and any(v in (REAP, PRUNE) for v in wt_verdicts):
+        if opts.apply and not opts.dry_run and any(v in (REAP, ARCHIVE, PRUNE)
+                                                   for v in wt_verdicts):
             try:
                 git(repo, "worktree", "prune")
             except subprocess.TimeoutExpired:
@@ -892,7 +886,7 @@ def run(opts: Any) -> int:
         res["worktrees_left"] = worktrees_left(res, not opts.apply or opts.dry_run)
         res["over_cap"] = cap > 0 and res["worktrees_left"] > cap
     all_worktrees = [w for res in results for w in res["worktrees"]]
-    eligible = sum(1 for w in all_worktrees if w["verdict"] == REAP)
+    eligible = sum(1 for w in all_worktrees if w["verdict"] in (REAP, ARCHIVE))
     kept_dirty = sum(1 for w in all_worktrees if w["verdict"] == "skip: dirty")
     kept_unpushed = sum(1 for w in all_worktrees if w["verdict"] == "needs-push")
     kept_locked = sum(1 for w in all_worktrees if w["verdict"] == "skip: locked")
