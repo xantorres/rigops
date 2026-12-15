@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0rc8] - 2026-12-15
+
 ### Added
 
 - `reaper.archive` (default `false`) lets `reap` remove a worktree whose uncommitted edits, unpushed commits, detached commits or `.env` would otherwise keep it forever, once it has seen no commit, checkout or edit for `grace_days`. Its work is kept first: edits and untracked files as a snapshot commit, everything under `refs/rigops/reaped/<date>/<name>`, and a precious file the primary checkout lacks or holds differently copied to the state directory. The report prints the ref and a restore command. With it on, an unmerged clean tree also waits for `grace_days` of inactivity rather than its tip commit's age.
