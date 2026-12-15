@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The `reap` report names the precious file of a tree archived because of it (`holds .env: ...`), and `--json` carries it as `precious_file`, instead of calling a just-merged tree idle past `grace_days`.
+
 ## [1.0.0rc8] - 2026-12-15
 
 ### Added

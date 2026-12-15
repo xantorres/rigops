@@ -500,11 +500,11 @@ def classify(wt: dict, repo: Path, target: str, live: list[Path], self_cwd: Path
         return "skip: unreadable"
     files = [f for f in ignored.split("\0") if f]
     hit = precious_path(files, ignored_dirs, ignored_prefixes, precious)
-    if hit and archive and (merged or stale()) and not nested_repo(files, ignored_dirs,
-                                                                     ignored_prefixes):
-        return ARCHIVE
     if hit:
         wt["precious_file"] = hit
+        if archive and (merged or stale()) and not nested_repo(files, ignored_dirs,
+                                                               ignored_prefixes):
+            return ARCHIVE
         log(f"SKIP-PRECIOUS tree={wt_path_str} file={hit} key=reaper.precious")
         return "skip: precious"
 

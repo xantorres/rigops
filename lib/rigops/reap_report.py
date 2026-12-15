@@ -98,8 +98,9 @@ def render(results: list[dict], apply_mode: bool, cap: int = 0) -> str:
             age = f"{wt['age_days']}d" if wt.get("age_days") is not None else "-"
             size = f"  {human(wt['size'])}" if wt.get("size") else ""
             lines.append(f"  {wt['verdict']:<18} {age:>5}  {name:<34} {branch}{size}")
-            if wt.get("precious_file"):
-                lines.append(f"      kept because of {wt['precious_file']}; "
+            precious = wt.get("precious_file")
+            if precious and wt["verdict"] != ARCHIVE:
+                lines.append(f"      kept because of {precious}; "
                              "change the reaper.precious config key to release it")
             elif wt["verdict"] == REAP and wt.get("ignored_files"):
                 lines.append(f"      {'removed' if apply_mode else 'removes'} ignored: "
@@ -110,6 +111,10 @@ def render(results: list[dict], apply_mode: bool, cap: int = 0) -> str:
                              f"{' with its uncommitted work' if kept['snapshot'] else ''}; "
                              f"restore: {restore_hint(res['repo'], wt)}")
                 lines.extend(f"      backed up {b}" for b in kept["backups"])
+            elif wt["verdict"] == ARCHIVE and not apply_mode and precious:
+                lines.append(f"      holds {precious}: precious files the primary checkout lacks "
+                             "are backed up and HEAD kept under refs/rigops/reaped/, "
+                             "then it is removed")
             elif wt["verdict"] == ARCHIVE and not apply_mode:
                 lines.append("      idle past grace_days: its work goes to a ref under "
                              "refs/rigops/reaped/, then it is removed")

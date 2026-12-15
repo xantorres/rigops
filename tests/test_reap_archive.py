@@ -214,6 +214,14 @@ class RunArchiveTests(ArchiveFixture):
         refs = _run_git(["for-each-ref", "refs/rigops"], self.repo).stdout
         self.assertEqual(refs, "")
 
+    def test_report_names_the_precious_file_of_a_merged_tree_not_idleness(self):
+        path, _ = self._tree("wt-env")
+        (path / ".env").write_text("X=1\n")
+        rc, out = self._run(apply=False)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("holds .env: precious files the primary checkout lacks", out)
+        self.assertNotIn("idle past grace_days", out)
+
     def test_dry_run_names_the_ref_and_changes_nothing(self):
         path, _ = self._stale_dirty_tree()
         rc, out = self._run(dry_run=True)
