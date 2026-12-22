@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import ctypes
 import os
 import re
 import signal
 import subprocess
 import time
 
+from rigops import reap_procs
 from rigops.errors import RigopsError
 
 _ETIME_RE = re.compile(r"^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$")
+KILL_CONFIRM_S = 2.0
 
 
 def _uid() -> str:
@@ -112,8 +115,26 @@ def bootout(label: str) -> None:
         _launchctl("bootout", f"{domain}/{label}")
 
 
+def _awake_hours(pid: int):
+    """Hours since pid started, time asleep excluded; None where the kernel does not say."""
+    timebase, usage = (ctypes.c_uint32 * 2)(), (ctypes.c_uint64 * 12)()
+    try:
+        libc = ctypes.CDLL(None)
+        if libc.mach_timebase_info(timebase) or libc.proc_pid_rusage(pid, 0, usage):
+            return None
+    except (OSError, AttributeError):
+        return None
+    # rusage_info_v0 is a 16-byte uuid, then uint64 fields; the ninth is ri_proc_start_abstime.
+    started_s = usage[10] * timebase[0] / timebase[1] / 1e9
+    return (time.clock_gettime(time.CLOCK_UPTIME_RAW) - started_s) / 3600
+
+
 def runtime_hours(pid: int):
-    """Wall-clock age of a live process from `ps etime` ([[dd-]hh:]mm:ss); None if gone."""
+    """Hours a live process has run with the machine awake; None if gone.
+
+    Falls back to, and never exceeds, its wall-clock age from `ps etime`
+    ([[dd-]hh:]mm:ss), so a bad kernel reading cannot make a job look older.
+    """
     try:
         out = subprocess.run(
             ["ps", "-o", "etime=", "-p", str(pid)], capture_output=True, text=True, timeout=5,
@@ -124,71 +145,66 @@ def runtime_hours(pid: int):
     if not m:
         return None
     days, hours, minutes, seconds = (int(x) if x else 0 for x in m.groups())
-    return days * 24 + hours + minutes / 60 + seconds / 3600
+    wall_h = days * 24 + hours + minutes / 60 + seconds / 3600
+    awake_h = _awake_hours(pid)
+    return wall_h if awake_h is None else min(wall_h, awake_h)
 
 
-def _process_alive(pid: int) -> bool:
-    """True while pid is in the process table and not a zombie."""
-    try:
-        out = subprocess.run(
-            ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, timeout=5,
-        )
-    except (subprocess.TimeoutExpired, OSError):
-        return False
-    stat = out.stdout.strip()
-    return bool(stat) and not stat.startswith("Z")
+def _job_processes(pids: set[int], snap: dict[int, dict]) -> set[int]:
+    """pids, their descendants, and everyone in a process group one of those leads."""
+    tree = reap_procs._descendants(pids, snap)
+    members = {pid for pid, info in snap.items() if info["pgid"] in tree}
+    return reap_procs._descendants(tree | members, snap)
 
 
-def terminate_process_group(pid: int, grace_s: float) -> bool:
-    """SIGTERM a hung job, SIGKILL after grace_s if it lingers; True once TERM was delivered.
-
-    Safety guards, ported verbatim from the personal watchdog this adapter
-    replaces: a pid that is not its own process-group leader gets the signal
-    alone, never `killpg` (a leaderless killpg would mean every process in
-    that group, which may include unrelated siblings); and a group id of 0
-    or 1 is never signalled -- `killpg(-1, ...)` means every process this
-    user owns, and 0/1 can only appear here as a lookup artifact, never a
-    real job's group.
-    """
-    if pid <= 1 or pid == os.getpid():
-        return False
-    try:
-        pgid = os.getpgid(pid)
-    except ProcessLookupError:
-        return False
-    if pgid <= 1 or pgid == os.getpgid(0):
-        return False
-    group = pgid == pid and pgid > 1
-
-    def send(sig: int) -> None:
-        if group:
-            os.killpg(pgid, sig)
-        else:
-            os.kill(pid, sig)
-
-    def lingering() -> bool:
-        # A group outlives its leader: members that ignore TERM still need the KILL.
-        if not group:
-            return _process_alive(pid)
+def _signal_each(pids: set[int], sig: int) -> None:
+    for pid in sorted(pids):
         try:
-            os.killpg(pgid, 0)
-        except ProcessLookupError:
-            return False
-        except PermissionError:
-            pass  # members we may not signal, or on Darwin only zombies, remain
-        return True
+            os.kill(pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass  # gone, or not ours: the liveness check that follows tells which
 
-    try:
-        send(signal.SIGTERM)
-    except (ProcessLookupError, PermissionError):
-        return False
-    deadline = time.time() + grace_s
-    while time.time() < deadline:
+
+def terminate_process_group(pid: int, grace_s: float):
+    """SIGTERM a hung job's processes, SIGKILL whatever outlives grace_s.
+
+    Returns the pids still alive afterwards (empty when all are gone), or None
+    when nothing was signalled: the process table is unreadable, pid is gone,
+    pid shares this process's group or has a group id of 0 or 1, or the job's
+    processes include init, this process or one of its ancestors.
+
+    Signals go to single pids, never `killpg`: a pid that leads no group keeps
+    its unrelated siblings, and a child that moved to its own group is reached.
+    """
+    snap = reap_procs.ps_snapshot()
+    if not snap or pid not in snap or snap[pid]["pgid"] in (0, 1, os.getpgrp()):
+        return None
+    tree = _job_processes({pid}, snap)
+    if tree & reap_procs.protected_pids(snap):
+        return None
+
+    def running() -> set[int]:
+        nonlocal tree
+        tree = _job_processes(tree, reap_procs.ps_snapshot() or {})
+        return {p for p in tree if reap_procs.process_alive(p)}
+
+    _signal_each(tree, signal.SIGTERM)
+    deadline = time.monotonic() + grace_s
+    while (alive := running()) and time.monotonic() < deadline:
         time.sleep(0.5)
-        if not lingering():
-            return True
-    try:
-        send(signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass  # nothing signalable is left, which is the outcome we wanted
-    return True
+    deadline = time.monotonic() + KILL_CONFIRM_S
+    while alive and time.monotonic() < deadline:
+        _signal_each(alive, signal.SIGKILL)
+        time.sleep(0.1)
+        alive = running()
+    return sorted(alive)
+
+
+def kill_outcome(job_id: str, pid: int, alive) -> str:
+    """Heal log line for what terminate_process_group returned."""
+    job = f"hung job {job_id} (pid {pid})"
+    if alive is None:
+        return f"could not signal {job}"
+    if alive:
+        return f"{job} not fully stopped, still running: {', '.join(map(str, alive))}"
+    return f"terminated {job}"

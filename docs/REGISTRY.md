@@ -38,11 +38,11 @@ Five statuses, first matching row wins (`lib/rigops/judge.py`, `judge_job`):
 | Not running | no exit recorded and no evidence file at all | `unknown` | none |
 | Not running | else (clean exit and/or evidence fresh/absent) | `ok` | none |
 
-A running job is always judged on runtime alone - a hung job has to be caught before its exit code or evidence age matter at all, since launchd never starts a new run while the old one is still alive. A keepalive daemon is meant to run forever, so its runtime never makes it `hung`.
+A running job is always judged on runtime alone - a hung job has to be caught before its exit code or evidence age matter at all, since launchd never starts a new run while the old one is still alive. A keepalive daemon is meant to run forever, so its runtime never makes it `hung`. Runtime counts only the hours the Mac was awake, so a job paused by sleep does not reach `max_runtime_h` overnight; if macOS does not report that, it is the process's wall-clock age.
 
 Staleness only applies when the cadence is interval-checkable. `cadence` strings map to an expected interval: `daily HH:MM` → 24h (or 24h / N for N distinct times), `every N min` → N/60 hours, `weekly` → 168h. `on-demand`/`manual`/`deadline`, `event`, and `always-on`/`keepalive` cadences are never staleness-checked - there's no "should have run by now" clock for them.
 
-**Kill**: SIGTERM, wait `doctor.kill_grace_s` (default 5s), SIGKILL if still alive - sent to the process group when the target is its own group leader, never a bare `killpg` on a non-leader pid. Full guards in [SAFETY.md](SAFETY.md).
+**Kill**: SIGTERM, wait `doctor.kill_grace_s` (default 5s), SIGKILL whatever is still alive - sent to the job's whole process tree, including children in their own process group. Full guards in [SAFETY.md](SAFETY.md).
 
 **`heal_cooldown_h`** (default 12): once a job has been killed or kickstarted, a repeat kickstart of the *same* job id is suppressed for this many hours - the action becomes `notify` instead, so a job that dies immediately after every restart doesn't get kickstart-looped. A kill stamps the same cooldown (the next scheduled launchd fire restarts the job regardless).
 

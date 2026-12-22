@@ -209,7 +209,7 @@ class HealFlagTests(EnvIsolatedTestCase):
             mock.patch.object(launchd, "job_snapshot", return_value=(True, 4242, None)),
             mock.patch.object(launchd, "runtime_hours", return_value=2.5),
             mock.patch.object(launchd, "job_pid", return_value=4242),
-            mock.patch.object(launchd, "terminate_process_group", return_value=True) as m_term,
+            mock.patch.object(launchd, "terminate_process_group", return_value=[]) as m_term,
         ):
             code, out = _run_doctor(["--heal", "--json", "--registry", str(registry_path)])
         m_term.assert_called_once_with(4242, 5)
@@ -217,6 +217,34 @@ class HealFlagTests(EnvIsolatedTestCase):
         self.assertIn("terminated hung job job-hung", " ".join(payload["healed"]))
         self.assertGreaterEqual(payload["fail_count"], 1)
         self.assertEqual(code, 1)
+
+    def _heal_stamps_path(self) -> Path:
+        return Path(self.tmp) / "state" / "doctor" / "heal-stamps.json"
+
+    def _heal_hung_job(self, outcome):
+        registry_path = _write_registry(self.tmp, HUNG_ITEM)
+        with (
+            mock.patch.object(launchd, "is_loaded", return_value=True),
+            mock.patch.object(launchd, "job_snapshot", return_value=(True, 4242, None)),
+            mock.patch.object(launchd, "runtime_hours", return_value=2.5),
+            mock.patch.object(launchd, "job_pid", return_value=4242),
+            mock.patch.object(launchd, "terminate_process_group", return_value=outcome),
+        ):
+            _, out = _run_doctor(["--heal", "--json", "--registry", str(registry_path)])
+        return json.loads(out)["healed"]
+
+    def test_heal_names_the_processes_that_outlived_the_kill(self):
+        self.assertEqual(
+            self._heal_hung_job([4243, 4244]),
+            ["hung job job-hung (pid 4242) not fully stopped, still running: 4243, 4244"],
+        )
+        stamps = guard_state.unwrap(json.loads(self._heal_stamps_path().read_text()))[0]
+        self.assertEqual(set(stamps), {"job-hung", doctor.KILL_PREFIX + "job-hung"})
+
+    def test_heal_says_when_a_hung_job_was_not_signalled(self):
+        self.assertEqual(
+            self._heal_hung_job(None), ["could not signal hung job job-hung (pid 4242)"])
+        self.assertFalse(self._heal_stamps_path().exists())
 
     def test_heal_kickstarts_failing_job(self):
         registry_path = _write_registry(self.tmp, FAILING_ITEM)
@@ -1460,7 +1488,7 @@ class CorruptHealStateTests(EnvIsolatedTestCase):
             mock.patch.object(launchd, "kickstart", return_value=True) as m_kick,
             mock.patch.object(launchd, "runtime_hours", return_value=2.5),
             mock.patch.object(launchd, "job_pid", return_value=4242),
-            mock.patch.object(launchd, "terminate_process_group", return_value=True) as m_term,
+            mock.patch.object(launchd, "terminate_process_group", return_value=[]) as m_term,
         ):
             code, out = _run_doctor(args + ["--json", "--registry", str(registry_path)])
         return code, json.loads(out), m_kick, m_term

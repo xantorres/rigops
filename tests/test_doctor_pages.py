@@ -52,7 +52,7 @@ class PagingBase(EnvIsolatedTestCase):
             mock.patch.object(launchd, "kickstart", return_value=True) as kick,
             mock.patch.object(launchd, "runtime_hours", return_value=runtime),
             mock.patch.object(launchd, "job_pid", return_value=snapshot[1]),
-            mock.patch.object(launchd, "terminate_process_group", return_value=True),
+            mock.patch.object(launchd, "terminate_process_group", return_value=[]),
         ):
             flags = ["--heal"] if heal else []
             _, out = _run_doctor([*flags, "--json", "--registry", str(registry)])

@@ -516,9 +516,11 @@ def _fleet_run(args, cfg: dict, items: list) -> int:
                 current_pid = launchd.job_pid(job["label"])
                 if current_pid != job["pid"]:
                     heal_log.append(f"pid changed for {job['id']}, skip kill")
-                elif launchd.terminate_process_group(job["pid"], kill_grace_s):
+                    continue
+                alive = launchd.terminate_process_group(job["pid"], kill_grace_s)
+                heal_log.append(launchd.kill_outcome(job["id"], job["pid"], alive))
+                if alive is not None:
                     heal_stamps[job["id"]] = heal_stamps[KILL_PREFIX + job["id"]] = now
-                    heal_log.append(f"terminated hung job {job['id']} (pid {job['pid']})")
                     if not stamps_pinned:
                         _save_entries(heal_stamps_path, heal_stamps)
             elif job["action"] == "kickstart" and job["label"] and not fail_closed:

@@ -86,7 +86,7 @@ rigops is not:
 
 Read this before the loop docs below. Several of these commands change or delete things on disk, or send signals to running processes.
 
-- `rigops doctor --heal` can `SIGTERM`/`SIGKILL` an entire hung-job process group. Without `--heal`, `doctor` only reports. Plain `doctor` exits `1` when a job is failing or hung or a check fails, `2` when it cannot run or a config check cannot measure, and `0` otherwise; `--exit-zero` turns `1` into `0` and never hides a `2`.
+- `rigops doctor --heal` can `SIGTERM`/`SIGKILL` a hung job and its whole process tree. Without `--heal`, `doctor` only reports. Plain `doctor` exits `1` when a job is failing or hung or a check fails, `2` when it cannot run or a config check cannot measure, and `0` otherwise; `--exit-zero` turns `1` into `0` and never hides a `2`.
 - `rigops reap --apply` removes git worktrees. Without `--apply`, `reap` only lists what it would remove.
 - `rigops janitor --apply` deletes files that match your retention rules. Without `--apply`, `janitor` is a dry run.
 - `rigops jobs install --apply` writes and loads launchd jobs, and `rigops jobs uninstall --apply` removes them; without `--apply` both only print a plan. `rigops jobs install --heal` lets the scheduled doctor kill hung jobs, and `rigops jobs install --jobs` picks which jobs to install.

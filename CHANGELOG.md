@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `doctor` no longer counts the hours the Mac spent asleep towards `max_runtime_h`. A job paused overnight by sleep was judged `hung`, and `--heal` killed it. If macOS does not report the awake time, the wall-clock age is used as before.
+- `doctor --heal` stops a hung job's whole process tree, including a child in its own process group (as `timeout` creates), which used to survive while the log said `terminated`. The log now says `terminated` only when the tree is gone, and otherwise names the pids still running or says the job could not be signalled.
 - The `reap` report names the precious file of a tree archived because of it (`holds .env: ...`), and `--json` carries it as `precious_file`, instead of calling a just-merged tree idle past `grace_days`.
 
 ## [1.0.0rc8] - 2026-12-15

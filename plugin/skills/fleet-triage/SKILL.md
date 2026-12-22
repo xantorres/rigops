@@ -19,7 +19,7 @@ evidence age.
 | status  | meaning                                                          | action           |
 |---------|-------------------------------------------------------------------|------------------|
 | `ok`    | running within its expected runtime ceiling, or exited cleanly and evidence is fresh (or the cadence isn't evidence-checkable) | none |
-| `hung`  | still running past its configured max runtime                     | kill             |
+| `hung`  | still running past its configured max runtime (time asleep excluded) | kill             |
 | `failing` | not running, last exit code was nonzero                         | kickstart or notify |
 | `stale` | not running, exit was clean (or unknown), but its evidence file is older than 1.5x the expected cadence interval | kickstart or notify |
 | `unknown` | not running, no exit status recorded and no evidence file exists at all | none |
@@ -56,9 +56,10 @@ action from that same run. Don't reach for `--heal` reflexively on every
 triage; a `stale` job whose cadence just hasn't come around yet is not
 something to force.
 
-Kill is process-group guarded and grace-period aware (`doctor.kill_grace_s`,
-default 5s: SIGTERM, wait, SIGKILL only if still alive) so it cannot pick off
-a lone child process of a job that's actually behaving as designed.
+Kill reaches the job's whole process tree, with a grace period
+(`doctor.kill_grace_s`, default 5s: SIGTERM, wait, SIGKILL whatever is left).
+The heal log says `terminated` only when all of it is gone; otherwise it names
+the pids still running.
 
 ## Registry hygiene
 

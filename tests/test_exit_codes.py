@@ -292,7 +292,7 @@ class DoctorExitTests(unittest.TestCase):
             mock.patch.object(launchd, "kickstart", return_value=True) as kick,
             mock.patch.object(launchd, "runtime_hours", return_value=runtime_h),
             mock.patch.object(launchd, "job_pid", return_value=4242),
-            mock.patch.object(launchd, "terminate_process_group", return_value=True) as term,
+            mock.patch.object(launchd, "terminate_process_group", return_value=[]) as term,
             contextlib.redirect_stdout(io.StringIO()) as out,
         ):
             code = doctor.main([*args, "--json", "--no-config", "--registry", str(registry)])
