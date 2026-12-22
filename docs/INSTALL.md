@@ -60,7 +60,7 @@ rigops jobs status
 
 ## Linux
 
-launchd is macOS-only. On Linux `rigops jobs install` prints crontab lines with the absolute path of your `rigops`; create the log directory it names and add the lines with `crontab -e`. The lines never heal: there is no launchd to inspect for hung processes, so `doctor` runs with `--supervisor none`. `rigops jobs status` exits `2` on Linux, because cron entries are not inspected. They are **unverified**; read them before use, and see [SUPPORT-MATRIX.md](SUPPORT-MATRIX.md) for what CI does and does not exercise on Linux. A template with the same lines ships at `lib/rigops/templates/cron/crontab.example`.
+launchd is macOS-only. On Linux `rigops jobs install` prints crontab lines with the absolute path of your `rigops`; create the log directory it names and add the lines with `crontab -e`. The lines never heal: there is no launchd to inspect for hung processes, so `doctor` runs with `--supervisor none`. `rigops jobs status` exits `2` on Linux, because cron entries are not inspected. CI does not run the lines under cron; [SUPPORT-MATRIX.md](SUPPORT-MATRIX.md) says what has been checked on Linux. A template with the same lines ships at `lib/rigops/templates/cron/crontab.example`.
 
 ## Upgrade
 
@@ -76,7 +76,7 @@ rigops jobs uninstall --apply
 pipx uninstall rigops
 ```
 
-`jobs uninstall --apply` boots out and removes the five `com.rigops.*` plists and nothing else. Remove the package with the tool that installed it (`uv tool uninstall rigops`, or `python3 -m pip uninstall rigops`). Config (`~/.config/rigops/`), state (`~/.local/state/rigops/`) and logs (`~/Library/Logs/rigops/`) are left in place; delete them by hand if you want them gone.
+`jobs uninstall --apply` boots out and removes the five `com.rigops.*` plists and nothing else. On Linux it changes nothing: delete the `rigops` lines with `crontab -e`. Remove the package with the tool that installed it (`uv tool uninstall rigops`, or `python3 -m pip uninstall rigops`). Config (`~/.config/rigops/`), state (`~/.local/state/rigops/`) and logs (`~/Library/Logs/rigops/`) are left in place; delete them by hand if you want them gone.
 
 ## Moving from an install.sh install
 
@@ -118,4 +118,4 @@ The plugin works standalone. Hooks need no `jq`. `rigops-hook.sh` looks for a `r
 
 - [CONFIG.md](CONFIG.md) - every key both pieces read.
 - [SAFETY.md](SAFETY.md) - what's destructive, what's opt-in, and the caps on each.
-- [SUPPORT-MATRIX.md](SUPPORT-MATRIX.md) - platform coverage and what's unverified.
+- [SUPPORT-MATRIX.md](SUPPORT-MATRIX.md) - platform coverage and what CI does not run.

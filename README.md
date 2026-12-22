@@ -11,7 +11,7 @@ Around that loop it measures the always-loaded config every turn pays for, check
 About five minutes. You need:
 
 - macOS or Linux.
-- Python 3.11 or newer, and [pipx](https://pipx.pypa.io/) (`uv tool install rigops` works too).
+- Python 3.11 or newer, and [pipx](https://pipx.pypa.io/): `brew install pipx` on macOS, `apt install pipx` on Debian or Ubuntu. `uv tool install rigops` works too.
 - Claude Code, used in the past week, so `~/.claude/projects` holds session transcripts.
 
 Install the CLI and check it. With no config file every key has its default, so `config check` passes.
@@ -46,7 +46,9 @@ rigops jobs install
 rigops jobs install --apply
 ```
 
-Without a job registry, `doctor` skips the job checks and still lints your config. `jobs install` prints its plan and changes nothing. With `--apply` it writes and loads two launchd jobs on macOS, which `rigops jobs status` then shows as loaded, and on Linux it prints the crontab lines to add. On Linux `rigops jobs status` exits `2`, because cron entries are not inspected. `rigops jobs uninstall --apply` removes them.
+Without a job registry, `doctor` skips the job checks and still lints your config. `jobs install` prints its plan and changes nothing. On macOS, `--apply` writes and loads two launchd jobs, `rigops jobs status` then shows them as loaded, and `rigops jobs uninstall --apply` removes them.
+
+On Linux it only prints crontab lines, with or without `--apply`. Create the log directory it names, then add the lines with `crontab -e`, and delete them there to uninstall. `rigops jobs status` exits `2`, because cron entries are not inspected.
 
 A week later the scheduled job writes the next row, and `rigops ledger diff` shows what moved, with your notes listed between the two rows. `/rigops:week` in Claude Code runs the whole weekly review.
 
@@ -271,7 +273,7 @@ Two halves, one config.
 
 **Plugin half** - a Claude Code marketplace plugin: five commands (`/rigops:doctor`, `/rigops:ledger`, `/rigops:tax`, `/rigops:backlog`, `/rigops:week`), two skills (`ops-loop`, `fleet-triage`), and two hooks (`rigops hook session-start` prints one stale-gates line, `rigops hook user-prompt-submit` nudges on context size). The statusline is an example in `patterns/statusline/`, not an installed part. The `rg -r`/`-rn`/`-rl` guard and the skill-forcing gate that used to ship here now live in the user's own dispatcher: which workflow a prompt must go through is rig policy, and two copies of one gate is one copy too many. Zero daemons. No agents - deliberately; which subagent handles a task is a decision that belongs to the rig, not to rigops.
 
-**Package half** - the `rigops` CLI (`eit`, `ledger`, `eval`, `tax`, `doctor`, `reap`, `janitor`, `backlog`, `config`, `authprobe`, `mine`, `jobs`, `hook`, `version`), plus hardened launchd templates for the `doctor`, `ledger`, `janitor` and `reap` jobs, and crontab lines for Linux hosts (unverified).
+**Package half** - the `rigops` CLI (`eit`, `ledger`, `eval`, `tax`, `doctor`, `reap`, `janitor`, `backlog`, `config`, `authprobe`, `mine`, `jobs`, `hook`, `version`), plus hardened launchd templates for the `doctor`, `ledger`, `janitor` and `reap` jobs, and crontab lines for Linux hosts.
 
 Both halves read the same `~/.config/rigops/config.json` (keys: [docs/CONFIG.md](docs/CONFIG.md)). Runtime state lives under `~/.local/state/rigops/`.
 
@@ -293,7 +295,7 @@ These patterns ran daily in a private agent rig for months before this repositor
 | Platform | Support |
 |---|---|
 | macOS | First-class: launchd jobs, `doctor`, everything. |
-| Linux | CLI commands work; `doctor --supervisor none` skips `launchctl`; `rigops jobs install` prints crontab lines (unverified) instead of writing launchd plists. |
+| Linux | CLI commands work; `doctor --supervisor none` skips `launchctl`; `rigops jobs install` prints crontab lines instead of writing launchd plists. |
 
 Python 3.11+, stdlib only. Full matrix: [docs/SUPPORT-MATRIX.md](docs/SUPPORT-MATRIX.md).
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The README said `jobs uninstall --apply` removes the scheduled jobs on Linux, where it only tells you to edit your crontab. The quickstart now covers adding and removing the crontab lines, and how to install `pipx`.
+
 ## [1.0.0rc9] - 2026-12-22
 
 ### Changed

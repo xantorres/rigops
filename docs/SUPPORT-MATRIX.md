@@ -8,7 +8,7 @@ What's first-class on which platform, the version floors, and exactly what CI co
 |---|---|---|
 | CLI (`rigops <cmd>`) | First-class. | Runs - every subcommand is plain Python 3.11+ stdlib. |
 | `rigops doctor` | `--supervisor launchd` (default) - full runtime/exit-code judgment via `launchctl`. | `--supervisor none` (default off macOS) - evidence-file-age judgment, no runtime/exit-code signal (no `launchctl` to ask). |
-| Scheduled jobs | `rigops jobs install --apply` installs launchd jobs: `doctor` (passes `--exit-zero`; report-only unless installed with `--heal`) every 30 min and `ledger write` weekly Monday 09:05 by default; `janitor --apply` (Sunday 10:00), `reap --apply` (daily 08:30) and the experimental `reap-procs` (`reap --procs-only --apply`, every 15 minutes, launchd `StartInterval` 900) only through `--jobs`. | `rigops jobs install` prints crontab lines to add by hand; `lib/rigops/templates/cron/crontab.example` ships the same lines. **Unverified**, read them before use. |
+| Scheduled jobs | `rigops jobs install --apply` installs launchd jobs: `doctor` (passes `--exit-zero`; report-only unless installed with `--heal`) every 30 min and `ledger write` weekly Monday 09:05 by default; `janitor --apply` (Sunday 10:00), `reap --apply` (daily 08:30) and the experimental `reap-procs` (`reap --procs-only --apply`, every 15 minutes, launchd `StartInterval` 900) only through `--jobs`. | `rigops jobs install` prints crontab lines to add by hand; `lib/rigops/templates/cron/crontab.example` ships the same lines. Run by hand under cron on Ubuntu 24.04, not in CI. |
 | Plugin hooks | Full. | Full - pure bash, no `jq`, nothing macOS-specific. |
 | `rigops reap` | Full - process matching via `ps`/`lsof`. | Full - the same `ps`/`lsof` parsing handles both tty formats (`??` on macOS, `?` on Linux; both are stripped to detect "no controlling tty"). A process is killed only when reparented to pid 1; with a per-user service manager (systemd `--user`), orphans go to that manager instead, so reap leaves them alone and keeps the tree. |
 
@@ -45,9 +45,9 @@ These five commands carry no compatibility promise; the CLI help line says the s
 | `eval` | No compatibility promise; may change or leave in any release. |
 | `mine` | No compatibility promise; may change or leave in any release. |
 
-## Explicitly unverified
+## Not covered by CI
 
-- `lib/rigops/templates/cron/crontab.example` - ships as a starting point, not exercised by any test or CI leg.
+- The crontab lines and `lib/rigops/templates/cron/crontab.example` - no test or CI leg runs them under cron. On 2026-12-22 the two lines `jobs install` prints ran under cron in an Ubuntu 24.04 container, with the schedule shortened to every minute, and both wrote their logs.
 - Any Linux launchd-equivalent for `doctor` - there isn't one; `--supervisor none` evidence-only judgment is Linux's only path, and having no runtime/exit-code signal there is by design, not a gap being tracked.
 - Windows - not supported, not tested, not a target.
 
