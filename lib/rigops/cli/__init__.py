@@ -22,7 +22,7 @@ COMMANDS: dict[str, str] = {
     "tax": "Fixed context tax: always-loaded config bytes.",
     "version": "Print the installed version.",
 }
-EXPERIMENTAL = frozenset({"authprobe", "backlog", "eit", "mine"})
+EXPERIMENTAL = frozenset({"authprobe", "backlog", "eit", "eval", "mine"})
 _DIRECT = frozenset({"hook"})
 
 

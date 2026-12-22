@@ -1,14 +1,14 @@
 # Contract
 
-This page lists what rigops 1.x promises to scripts, CI jobs and the plugin: commands, exit codes, `--json` output, state files, config, environment variables, hooks, extension points and the eval case schema. Text output is for people and can change in any release, so a script reads exit codes and `--json`. [Compatibility and deprecation](#compatibility-and-deprecation) says how those may change.
+This page lists what rigops 1.x promises to scripts, CI jobs and the plugin: commands, exit codes, `--json` output, state files, config, environment variables, hooks and extension points. Text output is for people and can change in any release, so a script reads exit codes and `--json`. [Compatibility and deprecation](#compatibility-and-deprecation) says how those may change.
 
 ## Tiers
 
 | Tier | What | Promise |
 |---|---|---|
-| Stable | `ledger` (`write`, `note`, `diff`), `tax`, `doctor` with its `jobs`, `budget` and `levers` checks, `reap` for worktrees, `janitor`, `eval` (`run`, `diff`, `list`), `config`, `jobs`, `version` | Everything on this page, through 1.x. |
+| Stable | `ledger` (`write`, `note`, `diff`), `tax`, `doctor` with its `jobs`, `budget` and `levers` checks, `reap` for worktrees, `janitor`, `config`, `jobs`, `version` | Everything on this page, through 1.x. |
 | Plugin interface | `rigops hook <event>` | Stable, but called only by the plugin, so it is left out of `rigops --help`. |
-| Experimental | `authprobe`, `backlog`, `eit`, `mine`; the `pointers`, `mcp`, `memory`, `agents` and `plugin_cache_clean` doctor checks; the reap orphan sweep; the reap dev-server sweep (`reap --procs-only`, the `reaper.dev_server_*` keys and the `reap-procs` job); the context-size nudge tiers; janitor watermarks | Can change or go in any minor release. [SUPPORT-MATRIX.md](SUPPORT-MATRIX.md#experimental-commands) lists the experimental commands, and `rigops --help` names them on its last line. |
+| Experimental | `authprobe`, `backlog`, `eit`, `eval` with its case files, `mine`; the `pointers`, `mcp`, `memory`, `agents` and `plugin_cache_clean` doctor checks; the reap orphan sweep; the reap dev-server sweep (`reap --procs-only`, the `reaper.dev_server_*` keys and the `reap-procs` job); the context-size nudge tiers; janitor watermarks | Can change or go in any minor release. [SUPPORT-MATRIX.md](SUPPORT-MATRIX.md#experimental-commands) lists the experimental commands, and `rigops --help` names them on its last line. |
 | Internal | Python modules and imports, how doctor finds its `check_*.py` modules, text output, plist and crontab contents | No promise. |
 
 ## Commands
@@ -18,7 +18,6 @@ This page lists what rigops 1.x promises to scripts, CI jobs and the plugin: com
 | Command | Subcommands | Kind | `--json` |
 |---|---|---|---|
 | `rigops doctor` | | gate | yes |
-| `rigops eval` | `run`, `diff`, `list` | `diff` is a gate | yes |
 | `rigops ledger` | `write` (the default), `note`, `diff` | `diff` is a report | `write` and `diff` |
 | `rigops tax` | | report | yes |
 | `rigops reap` | | action | yes |
@@ -29,6 +28,7 @@ This page lists what rigops 1.x promises to scripts, CI jobs and the plugin: com
 | `rigops authprobe` | | gate, experimental | yes |
 | `rigops backlog` | `lint`, `add` | `lint` is a gate, experimental | `lint` |
 | `rigops eit` | | report, experimental | yes |
+| `rigops eval` | `run`, `diff`, `list` | `diff` is a gate, experimental | yes |
 | `rigops mine` | | report, experimental | no |
 | `rigops hook` | `session-start`, `user-prompt-submit` | plugin interface | no |
 
@@ -228,11 +228,13 @@ Internal, free to change: `RIGOPS_REDACTION_PATTERNS` and `RIGOPS_REDACTION_PATT
 
 ## Eval cases
 
+`eval` is experimental, so this section describes the current release and is not frozen for 1.x.
+
 A case file holds `group`, `prompt`, `expect`, and optionally `note`, `max_tokens` (default `512`) and `timeout_s` (default `120`, at most `3600`). [EVAL.md](EVAL.md#case-files) has the format.
 
-The `expect` kinds are frozen: `contains`, `not_contains`, `regex`, `not_regex`, `json`, `json_keys`. `contains` and `not_contains` ignore case. `regex` and `not_regex` search anywhere in the reply. `json` compares the first JSON object in the reply with strict, typed equality. `json_keys` wants exactly the listed keys.
+The `expect` kinds are `contains`, `not_contains`, `regex`, `not_regex`, `json`, `json_keys`. `contains` and `not_contains` ignore case. `regex` and `not_regex` search anywhere in the reply. `json` compares the first JSON object in the reply with strict, typed equality. `json_keys` wants exactly the listed keys.
 
-A case's `status` is `pass`, `fail` or `error`. Each case runs once per run. No status is added in 1.x. [EVAL.md](EVAL.md#regression-rules) has the regression rules `eval diff` applies.
+A case's `status` is `pass`, `fail` or `error`. Each case runs once per run. [EVAL.md](EVAL.md#regression-rules) has the regression rules `eval diff` applies.
 
 ## Versions
 

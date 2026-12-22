@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `eval` is experimental: its flags, `--json` output and case format can change in any minor release, and `rigops --help` lists it with the other experimental commands. It works as before.
+
 ### Fixed
 
 - `doctor` no longer counts the hours the Mac spent asleep towards `max_runtime_h`. A job paused overnight by sleep was judged `hung`, and `--heal` killed it. If macOS does not report the awake time, the wall-clock age is used as before.

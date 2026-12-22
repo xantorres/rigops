@@ -12,7 +12,7 @@ VISIBLE = [
     "authprobe", "backlog", "config", "doctor", "eit", "eval", "janitor",
     "jobs", "ledger", "mine", "reap", "tax", "version",
 ]
-EXPERIMENTAL = {"authprobe", "backlog", "eit", "mine"}
+EXPERIMENTAL = {"authprobe", "backlog", "eit", "eval", "mine"}
 SUBCOMMAND = {"backlog": "lint", "config": "get", "eval": "run", "ledger": "write"}
 
 

@@ -2,6 +2,8 @@
 
 Gates a prompt or model change on a versioned case suite: run the suite before and after the change, diff the two runs, and fail on any regression.
 
+`eval` is experimental: its flags, output and case format can change in any minor release. See [CONTRACT.md](CONTRACT.md#tiers).
+
 ## Concepts
 
 - A **case** is one JSON file: a prompt, the group it belongs to, and the assertions its reply must satisfy. The file stem is the case id, so two cases can never share one.
