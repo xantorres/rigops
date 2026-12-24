@@ -114,6 +114,11 @@ class ScanTests(unittest.TestCase):
         summary = rebuilds.summarize(found, total)
         self.assertEqual(summary["classes"]["quick"]["model_change"], 1)
 
+    def test_compactions_per_thousand_tool_calls(self):
+        found = [{"class": "compaction"}, {"class": "compaction"}, {"class": "idle"}]
+        self.assertEqual(rebuilds.compaction_rate(found, 400), {"compactions_per_1k_calls": 5.0})
+        self.assertEqual(rebuilds.compaction_rate(found, 0), {"compactions_per_1k_calls": None})
+
     def test_build_row_records_the_share(self):
         cfg = {"transcripts_dir": str(self.root), "ledger": {"watch_projects": {}},
                "fixed_tax": {"paths": [], "globs": []}}

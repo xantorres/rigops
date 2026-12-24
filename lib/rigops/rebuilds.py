@@ -161,3 +161,9 @@ def ledger_fields(found: list, total_eit: float) -> dict:
         spent = sum(h["eit"] for h in found if h["class"] == cls)
         fields[f"rebuild_{cls}_eit_pct"] = _pct(spent, total_eit)
     return fields
+
+
+def compaction_rate(found: list, tool_calls: int) -> dict:
+    compactions = sum(1 for h in found if h["class"] == "compaction")
+    rate = round(compactions / tool_calls * 1000, 1) if tool_calls else None
+    return {"compactions_per_1k_calls": rate}

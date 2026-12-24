@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Experimental: `ledger write` records how concentrated spend is (`tree_top10_eit_pct`, `tree_launches_p90`), compactions per 1,000 main-thread tool calls (`compactions_per_1k_calls`), the share of subagent launches whose files the parent session read again (`subagent_reread_pct`) and, with `ledger.list_prices` set, the window at list price (`list_usd`). `docs/LEDGER.md` defines each column.
+
 ## [1.0.0rc10] - 2026-12-22
 
 ### Fixed
@@ -118,6 +122,7 @@ No code change since 1.0.0rc2.
 - `doctor` exits `1` for a read-only agent that grants Bash with no `bash_reason:` line.
 - New key, inert by default: `doctor.pointers.exclude_sources` (`[]`).
 - New key, inert by default: `reaper.archive` (`false`). With it off, `reaper.grace_days` means what it did.
+- New key, inert by default: `ledger.list_prices` (`{}`). With it empty, the `list_usd` ledger column stays empty.
 
 ## [1.0.0rc1] - 2026-11-27
 

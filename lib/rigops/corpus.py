@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from rigops import rebuilds, starts, transcripts
+from rigops import rebuilds, starts, transcripts, trees
 from rigops.detector import BUILTIN
 
 
@@ -15,6 +15,7 @@ class Corpus:
     starts: list = field(default_factory=list)
     rebuilds: list = field(default_factory=list)
     rebuild_eit: float = 0.0
+    reads: list = field(default_factory=list)
     lines_seen: int = 0
     lines_parsed: int = 0
 
@@ -38,6 +39,7 @@ def scan(root, since, until, headless_projects=(), detector=BUILTIN) -> Corpus:
         hits, spent = rebuilds.scan_file(path, root, since, until, lines)
         out.rebuilds.extend(hits)
         out.rebuild_eit += spent
+        out.reads.extend(trees.reads_in_file(path, since, until, lines))
     out.starts.sort(key=lambda s: s["ts"])
     out.rebuilds.sort(key=lambda h: h["ts"])
     out.lines_seen, out.lines_parsed = counts["seen"], counts["parsed"]

@@ -51,6 +51,11 @@ EIT = input + 1.25 * cache_creation + 0.1 * cache_read
 | `corrections` | User text turns where one of the first three non-blank lines reads as a correction (at most one counted per turn), by the same detector `rigops mine` uses; rows record `metric_defs: {"corrections": 2}` and `ledger diff` marks the metric not comparable against rows without it (built-in English set, `ledger.extra_correction_patterns`, minus `ledger.correction_exclude_patterns`). |
 | `tier3 sess` | Main-thread sessions with at least one turn at or above the third `context.nudge_tiers` threshold. |
 | `tool err/100` | `is_error` tool-result rows per 100 main-thread turns (subagent transcripts excluded from the denominator). |
+| `top-10 tree EIT %` | Share of window EIT in the ten largest trees. A tree is one session plus the subagents it launched, so a high share means a few long sessions carry the spend. |
+| `launches p90` | 90th percentile of subagent launches per tree, over trees that launched at least one. |
+| `compact/1k calls` | Compactions per 1,000 main-thread tool calls, counted from the `compaction` rebuild class. |
+| `reread %` | Share of subagent launches that read files whose parent session read one of the same files again after the launch ended. `subagent_reread_pct_by_agent` in `ledger.jsonl` splits it by subagent type. File paths are compared in memory and never written to a row. |
+| `list USD` | The window's tokens priced at `ledger.list_prices` ([CONFIG.md](CONFIG.md#ledgerlist_prices)); `-` while the key is empty. `list_usd_unpriced_eit_pct` in `ledger.jsonl` is the EIT share of models with no rate. |
 | `<name> turn-1 p10` | One column per `ledger.watch_projects` entry: turn-1 p10 restricted to sessions whose transcript path (relative to `transcripts_dir`) contains that entry's configured substring. |
 
 Any column can be `-` (no data yet - e.g. `sessions` and everything downstream of `watch_projects` on early rows, before per-session/per-project tracking had data to compute from).

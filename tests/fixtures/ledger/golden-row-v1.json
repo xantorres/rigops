@@ -62,6 +62,13 @@
   "rebuild_quick_eit_pct": 0.0,
   "rebuild_idle_eit_pct": 0.0,
   "rebuild_other_eit_pct": 0.0,
+  "compactions_per_1k_calls": 0.0,
+  "tree_top10_eit_pct": 100.0,
+  "tree_launches_p90": 1,
+  "subagent_reread_pct": null,
+  "subagent_reread_pct_by_agent": {},
+  "list_usd": null,
+  "list_usd_unpriced_eit_pct": null,
   "default_model": null,
   "main_default_model_pct": null,
   "sources": {
