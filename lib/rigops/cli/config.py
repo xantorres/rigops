@@ -5,7 +5,7 @@ import json
 import sys
 from datetime import date
 
-from rigops import check_tags, cli
+from rigops import check_tags, cli, cost
 from rigops import config as rigops_config
 from rigops import config_spec
 from rigops.errors import RigopsError
@@ -40,6 +40,7 @@ def cmd_check(_args) -> int:
         else:
             print(f"removed in {config_spec.REMOVED_RELEASE}: {key} ({note})", file=sys.stderr)
     problems = _tag_problems(cfg)
+    problems += cost.price_problems(rigops_config.get(cfg, "ledger.list_prices", {}) or {})
     for problem in problems:
         print(f"error: {problem}", file=sys.stderr)
     if problems:

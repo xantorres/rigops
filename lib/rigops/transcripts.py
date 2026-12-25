@@ -8,6 +8,7 @@ import os
 import re
 from pathlib import Path
 
+from rigops import calls
 from rigops import config as rigops_config
 from rigops.detector import BUILTIN, first_nonblank_line
 from rigops.errors import RigopsError
@@ -208,6 +209,7 @@ def turns_in_file(path, root, since, until, lines, counts=None) -> list[dict]:
         if entry is None:
             entries[key] = {
                 "ts_raw": obj.get("timestamp"),
+                "call": (mid, obj.get("requestId")) if mid is not None else None,
                 "project": proj,
                 "session": obj.get("sessionId") or "unknown",
                 "model": message.get("model") or "unknown",
@@ -238,6 +240,7 @@ def turns_in_file(path, root, since, until, lines, counts=None) -> list[dict]:
             {
                 "ts": ts,
                 "path": path,
+                "call": entry["call"],
                 "project": entry["project"],
                 "session": entry["session"],
                 "model": entry["model"],
@@ -264,7 +267,7 @@ def collect_turns(since, until, transcripts_dir=None) -> list[dict]:
         lines = read_lines(path)
         if lines is not None:
             turns.extend(turns_in_file(path, root, since, until, lines))
-    return turns
+    return calls.once(turns)
 
 
 def _flatten_tool_result_text(content) -> str:
@@ -300,7 +303,7 @@ def new_friction() -> dict:
 
 
 def friction_in_file(path, root, since, until, lines, acc, headless_projects=(),
-                     detector=BUILTIN) -> None:
+                     detector=BUILTIN, claimed=None) -> None:
     """Add one transcript's friction counts to ``acc``; subagent transcripts are excluded
     since subagent tool errors are not user friction.
     """
@@ -318,7 +321,7 @@ def friction_in_file(path, root, since, until, lines, acc, headless_projects=(),
             obj = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(obj, dict) or obj.get("type") != "user":
+        if not calls.own_user_row(obj, claimed):
             continue
         ts_raw = obj.get("timestamp")
         if not isinstance(ts_raw, str) or not ts_raw:
@@ -376,11 +379,11 @@ def collect_friction(since, until, transcripts_dir=None, headless_projects=(),
     """
     root = _resolve_dir(transcripts_dir)
     headless = tuple(headless_projects)
-    acc = new_friction()
+    acc, claimed = new_friction(), set()
     for path in find_transcripts(root):
         lines = read_lines(path)
         if lines is not None:
-            friction_in_file(path, root, since, until, lines, acc, headless, detector)
+            friction_in_file(path, root, since, until, lines, acc, headless, detector, claimed)
     return acc
 
 

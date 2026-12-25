@@ -13,7 +13,7 @@ import os
 import statistics
 from collections import Counter, defaultdict
 
-from rigops import transcripts
+from rigops import calls, transcripts
 
 SHAPE_TYPE = "api-request-shape"
 BUILTIN = "builtin"
@@ -169,7 +169,8 @@ def count_calls(since, until, transcripts_dir=None) -> Counter:
     """tool_use blocks per tool name inside the window, subagent transcripts included."""
     root = transcripts._resolve_dir(transcripts_dir)
     floor = since.timestamp() if since is not None else None
-    calls: Counter = Counter()
+    counted: Counter = Counter()
+    claimed: set = set()
     for path in transcripts.find_transcripts(root):
         try:
             if floor is not None and os.stat(path).st_mtime < floor:
@@ -190,10 +191,13 @@ def count_calls(since, until, transcripts_dir=None) -> Counter:
                     continue
                 if (since is not None and ts < since) or (until is not None and ts >= until):
                     continue
-                for item in (obj.get("message") or {}).get("content") or []:
-                    if isinstance(item, dict) and item.get("type") == "tool_use":
-                        calls[str(item.get("name") or "?")] += 1
-    return calls
+                message = obj.get("message") or {}
+                call = (message.get("id"), obj.get("requestId"))
+                for item in message.get("content") or []:
+                    if (isinstance(item, dict) and item.get("type") == "tool_use"
+                            and calls.claim(claimed, item.get("id") and (*call, item["id"]))):
+                        counted[str(item.get("name") or "?")] += 1
+    return counted
 
 
 def _usage(name: str, sizes: list, sessions: int, calls: int, **extra) -> dict:

@@ -13,6 +13,7 @@ from rigops import config as rigops_config
 from rigops import core, corpus, cost, fmt, ledger_row, modelmix, rebuilds, starts, transcripts
 from rigops.detector import Detector
 from rigops.errors import RigopsError
+from rigops.outcomes import OUTCOME_COLUMNS, OUTCOME_NOTE, outcome_fields
 from rigops.sources import ccusage, command
 
 WINDOW_DAYS = 7
@@ -51,14 +52,13 @@ Denials, denials hl, corrections, tier3 sess, and tool err/100 track interaction
 permission denials (all vs. headless-run only), user self-corrections, sessions that crossed
 the third context-nudge tier, and tool-result errors per 100 turns; a correction counts when
 it opens any of the first three non-blank lines of a message; one later goes uncounted.
-Machine form of the same rows: `ledger.jsonl`. Re-run with `--show` to print this table.
-
-"""
+""" + OUTCOME_NOTE + (
+    "Machine form of the same rows: `ledger.jsonl`. Re-run with `--show` to print this table.\n\n")
 
 
 def md_columns(watch_projects: dict) -> list[tuple[str, str]]:
     per_project = [(f"turn1_{slug}", f"{slug} turn-1 p10") for slug in sorted(watch_projects)]
-    return BASE_MD_COLUMNS + per_project + TAIL_MD_COLUMNS
+    return BASE_MD_COLUMNS + per_project + TAIL_MD_COLUMNS + OUTCOME_COLUMNS
 
 
 def model_family(model: str) -> str:
@@ -255,6 +255,7 @@ def build_row(at: dt.date, label: str, cfg=None, transcripts_dir=None) -> dict:
     row["config_sha"] = ledger_row.config_sha(cfg)
     row.update(starts.ledger_fields(scanned.starts))
     row.update(rebuilds.ledger_fields(scanned.rebuilds, scanned.rebuild_eit))
+    row.update(outcome_fields(scanned, win, win_main, cfg))
     row.update(modelmix.ledger_fields(win_main, Path(transcripts_dir).parent / "settings.json"))
     row["sources"] = source_annotations(cfg, since, until)
     return row

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from rigops import transcripts
+from rigops.errors import RigopsError
+
 COST_WEIGHTS = {
     "input": 1.0, "cache_write": 1.25, "cache_write_1h": 2.0, "cache_read": 0.1, "output": 5.0,
 }
@@ -35,3 +38,52 @@ def by_surface(turns: list[dict]) -> dict:
             **{f"{c}_pct": round(v / total * 100, 1) if total else None for c, v in parts.items()},
         }
     return out
+
+
+def _rate(model: str, prices: dict) -> dict | None:
+    keys = [key for key in prices if key in model]
+    return prices[max(keys, key=len)] if keys else None
+
+
+def _usd(turn: dict, rate: dict) -> float:
+    write_1h = min(turn.get("cache_write_1h", 0), turn["cache_creation"])
+    tokens = {
+        "input": turn["input"], "cache_write": turn["cache_creation"] - write_1h,
+        "cache_write_1h": write_1h, "cache_read": turn["cache_read"], "output": turn["output"],
+    }
+    return sum(tokens[usage] * rate[usage] for usage in COST_WEIGHTS) / 1_000_000
+
+
+def price_problems(prices: dict) -> list[str]:
+    """One message per rate that does not price every usage class."""
+    found = []
+    for key, rate in prices.items():
+        missing = [usage for usage in COST_WEIGHTS if usage not in rate]
+        if missing:
+            found.append(f"config key ledger.list_prices.{key}: missing {', '.join(missing)}")
+    return found
+
+
+def list_price_fields(turns: list[dict], prices: dict) -> dict:
+    """What the window's tokens would cost at the configured per-million-token rates.
+
+    A model takes the rate of the longest ``prices`` key its name contains. Turns of a
+    model with no rate are left out of the sum and reported as a share of EIT.
+    """
+    if not prices:
+        return {"list_usd": None, "list_usd_unpriced_eit_pct": None}
+    problems = price_problems(prices)
+    if problems:
+        raise RigopsError(problems[0])
+    usd = unpriced = total = 0.0
+    for turn in turns:
+        rate = _rate(turn.get("model") or "", prices)
+        total += transcripts.eit(turn)
+        if rate is None:
+            unpriced += transcripts.eit(turn)
+        else:
+            usd += _usd(turn, rate)
+    return {
+        "list_usd": round(usd, 2),
+        "list_usd_unpriced_eit_pct": round(unpriced / total * 100, 1) if total else None,
+    }

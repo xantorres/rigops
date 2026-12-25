@@ -53,7 +53,7 @@ def _rebuild(prev: dict, cur: dict, turn: dict, between: set) -> dict | None:
     }
 
 
-def scan(path: str, since=None, until=None, lines=None) -> tuple[list, float]:
+def scan(path: str, since=None, until=None, lines=None, claimed=None) -> tuple[list, float]:
     """Rebuild turns in one transcript, plus the main-thread EIT it spent inside the window."""
     found, total = [], 0.0
     prev = None
@@ -84,6 +84,10 @@ def scan(path: str, since=None, until=None, lines=None) -> tuple[list, float]:
         if not usage or (mid is not None and mid in seen):
             continue
         seen.add(mid)
+        call = (mid, obj.get("requestId"))
+        copied = claimed is not None and mid is not None and call in claimed
+        if claimed is not None:
+            claimed.add(call)
         try:
             ts = transcripts.parse_ts(obj.get("timestamp") or "")
         except ValueError:
@@ -95,7 +99,7 @@ def scan(path: str, since=None, until=None, lines=None) -> tuple[list, float]:
         }
         cur = {"ts": ts, "ctx": transcripts.ctx(turn), "model": message.get("model"),
                "version": version, "shape": shape}
-        if (since is None or ts >= since) and (until is None or ts < until):
+        if not copied and (since is None or ts >= since) and (until is None or ts < until):
             total += transcripts.eit(turn)
             hit = _rebuild(prev, cur, turn, between) if prev is not None else None
             if hit:
@@ -104,7 +108,7 @@ def scan(path: str, since=None, until=None, lines=None) -> tuple[list, float]:
     return found, total
 
 
-def scan_file(path, root, since, until, lines=None) -> tuple[list, float]:
+def scan_file(path, root, since, until, lines=None, claimed=None) -> tuple[list, float]:
     """One main-session transcript's rebuilds, labelled with its project, and its main EIT."""
     if "/subagents/" in path:
         return [], 0.0
@@ -113,7 +117,7 @@ def scan_file(path, root, since, until, lines=None) -> tuple[list, float]:
             return [], 0.0
     except OSError:
         return [], 0.0
-    hits, spent = scan(path, since, until, lines)
+    hits, spent = scan(path, since, until, lines, claimed)
     project = transcripts.project_label(path, root)
     return [{**h, "project": project} for h in hits], spent
 
@@ -122,8 +126,9 @@ def collect(since, until, transcripts_dir=None) -> tuple[list, float]:
     """Rebuilds across main-session transcripts and the main-thread EIT they sit in."""
     root = transcripts._resolve_dir(transcripts_dir)
     found, total = [], 0.0
+    claimed: set = set()
     for path in transcripts.find_transcripts(root):
-        hits, spent = scan_file(path, root, since, until)
+        hits, spent = scan_file(path, root, since, until, claimed=claimed)
         found.extend(hits)
         total += spent
     return sorted(found, key=lambda h: h["ts"]), total
@@ -161,3 +166,32 @@ def ledger_fields(found: list, total_eit: float) -> dict:
         spent = sum(h["eit"] for h in found if h["class"] == cls)
         fields[f"rebuild_{cls}_eit_pct"] = _pct(spent, total_eit)
     return fields
+
+
+def compactions_in_file(path: str, since, until, lines: list[str], claimed=None) -> int:
+    """Compaction boundaries of one main-session transcript inside [since, until)."""
+    if "/subagents/" in path:
+        return 0
+    count = 0
+    for line in lines:
+        if '"compact_boundary"' not in line:
+            continue
+        try:
+            obj = json.loads(line)
+            ts = transcripts.parse_ts(obj.get("timestamp") or "")
+            inside = (since is None or ts >= since) and (until is None or ts < until)
+        except (ValueError, AttributeError, TypeError):
+            continue
+        if inside and f"{obj.get('type')}:{obj.get('subtype')}" == COMPACT:
+            uuid = obj.get("uuid")
+            if claimed is not None and uuid is not None:
+                if uuid in claimed:
+                    continue
+                claimed.add(uuid)
+            count += 1
+    return count
+
+
+def compaction_rate(compactions: int, tool_calls: int) -> dict:
+    rate = round(compactions / tool_calls * 1000, 1) if tool_calls else None
+    return {"compactions_per_1k_calls": rate}

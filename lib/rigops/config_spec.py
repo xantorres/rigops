@@ -165,6 +165,8 @@ SPEC: tuple[Key, ...] = (
     _k("ledger.extra_denial_patterns", STRINGS, [],
         "Regexes that also count a tool error as a denial."),
     _k("ledger.week_reports", STRING, UNSET, "Glob of weekly reports written by other tools."),
+    _k("ledger.list_prices", open_map(open_map(NUMBER)), UNSET,
+        "Model-name substring to USD per million tokens, per usage class."),
     _k("fixed_tax.paths", STRINGS, [], "Files always counted toward the fixed tax."),
     _k("fixed_tax.globs", STRINGS, [],
         "Globs of always-loaded files counted toward the fixed tax."),

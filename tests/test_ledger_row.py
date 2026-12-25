@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import os
 import shutil
@@ -8,6 +9,7 @@ import time
 import unittest
 from pathlib import Path
 
+from rigops import config as rigops_config
 from rigops import ledger_row, levers
 
 from tests.test_ledger import (
@@ -107,6 +109,15 @@ class FingerprintTests(EnvIsolatedTestCase):
         self.assertEqual(len(sha), 16)
         self.assertNotEqual(sha, ledger_row.config_sha({"ledger": {"watch_projects": {}}}))
         self.assertEqual(sha, ledger_row.config_sha({**base, "reaper": {"orphan_sweep": True}}))
+
+    def test_unset_list_prices_leave_the_config_sha_alone(self):
+        without = copy.deepcopy(rigops_config.DEFAULTS)
+        without["ledger"].pop("list_prices", None)
+
+        self.assertEqual(
+            ledger_row.config_sha(copy.deepcopy(rigops_config.DEFAULTS)),
+            ledger_row.config_sha(without),
+        )
 
     def test_states(self):
         a, b = {"fixed_tax_sha": "x"}, {"fixed_tax_sha": "y"}

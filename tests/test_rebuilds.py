@@ -114,12 +114,79 @@ class ScanTests(unittest.TestCase):
         summary = rebuilds.summarize(found, total)
         self.assertEqual(summary["classes"]["quick"]["model_change"], 1)
 
+    def test_compactions_per_thousand_tool_calls(self):
+        self.assertEqual(rebuilds.compaction_rate(2, 400), {"compactions_per_1k_calls": 5.0})
+        self.assertEqual(rebuilds.compaction_rate(2, 0), {"compactions_per_1k_calls": None})
+
     def test_build_row_records_the_share(self):
         cfg = {"transcripts_dir": str(self.root), "ledger": {"watch_projects": {}},
                "fixed_tax": {"paths": [], "globs": []}}
         row = levers.build_row(dt.date(2026, 8, 15), "", cfg=cfg, transcripts_dir=self.root)
         self.assertGreater(row["rebuild_eit_pct"], 0)
         self.assertIn("rebuild_compaction_eit_pct", row)
+
+
+def boundary(minutes: float) -> dict:
+    return {**COMPACT, "timestamp": at(minutes)}
+
+
+def tool_turn(mid: str, minutes: float, created: int, read: int) -> dict:
+    row = turn(mid, minutes, created, read)
+    call = {"type": "tool_use", "id": f"t-{mid}", "name": "Read", "input": {}}
+    row["message"]["content"] = [call]
+    return row
+
+
+class CompactionCountTests(unittest.TestCase):
+    def setUp(self):
+        no_external_sources(self)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def _count(self, rows: list, since=None, until=None, sub: str = "") -> int:
+        write(self.root, rows, sub=sub)
+        path = self.root / "-Users-alice-app" / sub / "sess-1.jsonl"
+        return rebuilds.compactions_in_file(str(path), since, until, path.read_text().splitlines())
+
+    def test_a_boundary_counts_when_the_next_turn_still_reads_from_cache(self):
+        rows = [turn("m1", 0, 50_000, 0), boundary(1), turn("m2", 2, 1_000, 45_000)]
+
+        self.assertEqual(self._count(rows), 1)
+        self.assertEqual(rebuilds.collect(None, None, transcripts_dir=self.root)[0], [])
+
+    def test_a_boundary_with_no_turn_before_it_counts(self):
+        self.assertEqual(self._count([boundary(0), turn("m1", 1, 20_000, 0)]), 1)
+
+    def test_boundaries_outside_the_window_are_left_out(self):
+        rows = [boundary(0), boundary(5), boundary(10)]
+        since, until = BASE + dt.timedelta(minutes=5), BASE + dt.timedelta(minutes=10)
+
+        self.assertEqual(self._count(rows, since, until), 1)
+
+    def test_subagent_transcripts_are_skipped(self):
+        self.assertEqual(self._count([boundary(0)], sub="sess-1/subagents"), 0)
+
+    def test_a_row_that_only_carries_the_marker_text_is_not_a_compaction(self):
+        prompt = {"type": "user", "timestamp": at(0), "label": "compact_boundary"}
+
+        self.assertEqual(self._count([prompt, "not json"]), 0)
+
+    def test_a_boundary_without_a_time_zone_is_skipped(self):
+        naive = {**COMPACT, "timestamp": "2026-08-10T10:00:00"}
+
+        self.assertEqual(self._count([naive, boundary(1)], BASE - dt.timedelta(days=1)), 1)
+
+    def test_build_row_counts_boundaries_per_thousand_tool_calls(self):
+        write(self.root, [tool_turn("m1", 0, 50_000, 0), boundary(1),
+                          tool_turn("m2", 2, 1_000, 45_000)])
+        cfg = {"transcripts_dir": str(self.root), "ledger": {"watch_projects": {}},
+               "fixed_tax": {"paths": [], "globs": []}}
+
+        row = levers.build_row(dt.date(2026, 8, 15), "", cfg=cfg, transcripts_dir=self.root)
+
+        # One compaction over two main-thread tool calls.
+        self.assertEqual(row["compactions_per_1k_calls"], 500.0)
 
 
 class EitRebuildsCliTests(unittest.TestCase):

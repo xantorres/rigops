@@ -85,6 +85,14 @@ Changing any of them changes `config_sha`, so `rigops ledger diff` shows `measur
 }}
 ```
 
+## `ledger.list_prices`
+
+Rates behind the ledger's `list USD` column. Type: object, default unset (the column stays empty). Each key is a substring of a model name, and each value gives USD per million tokens for `input`, `cache_write` (5-minute writes), `cache_write_1h`, `cache_read` and `output`. A model takes the rate of the longest key its name contains; turns of a model with no key are left out and their EIT share is recorded as `list_usd_unpriced_eit_pct`. Every entry needs all five: `rigops config check` exits `1` on one that does not, and `rigops ledger write` exits `2`. rigops ships no rates: copy them from the provider's price page and update them when it changes. The figure is a list-price estimate that ignores discounts and tiered pricing, and is not a bill.
+
+```json
+{ "ledger": { "list_prices": { "model-a": { "input": 4, "cache_write": 5, "cache_write_1h": 8, "cache_read": 0.2, "output": 20 } } } }
+```
+
 ## `ledger.week_reports`
 
 A glob of weekly reports written by tools other than rigops. Type: string, default unset. No rigops command reads it. The `/rigops:week` ritual reads the matching file with the newest modification time and lists what it proposes beside its own findings. `rigops config get ledger.week_reports` exits `1` while the key is unset, and the ritual skips the read.
@@ -379,6 +387,7 @@ Every key the code reads. "none" means no built-in default: the key is absent un
 | `ledger.correction_exclude_patterns` | array of string | `[]` | Regexes that stop a line counting as a correction. |
 | `ledger.extra_denial_patterns` | array of string | `[]` | Regexes that also count a tool error as a denial. |
 | `ledger.week_reports` | string | none | Glob of weekly reports written by other tools. |
+| `ledger.list_prices` | object of object of number | none | Model-name substring to USD per million tokens, per usage class. |
 | `fixed_tax.paths` | array of string | `[]` | Files always counted toward the fixed tax. |
 | `fixed_tax.globs` | array of string | `[]` | Globs of always-loaded files counted toward the fixed tax. |
 | `friction.headless_projects` | array of string | `[]` | Transcript-path substrings counted as headless. |
