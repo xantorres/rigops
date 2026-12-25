@@ -87,7 +87,7 @@ Changing any of them changes `config_sha`, so `rigops ledger diff` shows `measur
 
 ## `ledger.list_prices`
 
-Rates behind the ledger's `list USD` column. Type: object, default unset (the column stays empty). Each key is a substring of a model name, and each value gives USD per million tokens for `input`, `cache_write` (5-minute writes), `cache_write_1h`, `cache_read` and `output`. A model takes the rate of the longest key its name contains; turns of a model with no key are left out and their EIT share is recorded as `list_usd_unpriced_eit_pct`. rigops ships no rates: copy them from the provider's price page and update them when it changes. The figure is a list-price estimate that ignores discounts and tiered pricing, and is not a bill.
+Rates behind the ledger's `list USD` column. Type: object, default unset (the column stays empty). Each key is a substring of a model name, and each value gives USD per million tokens for `input`, `cache_write` (5-minute writes), `cache_write_1h`, `cache_read` and `output`. A model takes the rate of the longest key its name contains; turns of a model with no key are left out and their EIT share is recorded as `list_usd_unpriced_eit_pct`. Every entry needs all five: `rigops config check` exits `1` on one that does not, and `rigops ledger write` exits `2`. rigops ships no rates: copy them from the provider's price page and update them when it changes. The figure is a list-price estimate that ignores discounts and tiered pricing, and is not a bill.
 
 ```json
 { "ledger": { "list_prices": { "model-a": { "input": 4, "cache_write": 5, "cache_write_1h": 8, "cache_read": 0.2, "output": 20 } } } }

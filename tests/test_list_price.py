@@ -1,9 +1,16 @@
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from rigops import cost
 from rigops.errors import RigopsError
+
+from tests.support import RIGOPS
 
 RATES = {"input": 4, "cache_write": 5, "cache_write_1h": 8, "cache_read": 0.2, "output": 20}
 
@@ -48,6 +55,19 @@ class ListPriceTests(unittest.TestCase):
         with self.assertRaisesRegex(RigopsError, "ledger.list_prices.model-a: missing output"):
             rate = {usage: price for usage, price in RATES.items() if usage != "output"}
             cost.list_price_fields([_turn("model-a")], {"model-a": rate})
+
+    def test_config_check_rejects_the_rate_that_pricing_rejects(self):
+        rate = {usage: price for usage, price in RATES.items() if usage != "output"}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text(json.dumps({"ledger": {"list_prices": {"model-a": rate}}}))
+            proc = subprocess.run(
+                [*RIGOPS, "config", "check"], capture_output=True, text=True, check=False,
+                env={**os.environ, "RIGOPS_CONFIG": str(path)}, stdin=subprocess.DEVNULL,
+                timeout=60)
+
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("error: config key ledger.list_prices.model-a: missing output", proc.stderr)
 
 
 if __name__ == "__main__":

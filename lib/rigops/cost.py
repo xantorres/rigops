@@ -54,6 +54,16 @@ def _usd(turn: dict, rate: dict) -> float:
     return sum(tokens[usage] * rate[usage] for usage in COST_WEIGHTS) / 1_000_000
 
 
+def price_problems(prices: dict) -> list[str]:
+    """One message per rate that does not price every usage class."""
+    found = []
+    for key, rate in prices.items():
+        missing = [usage for usage in COST_WEIGHTS if usage not in rate]
+        if missing:
+            found.append(f"config key ledger.list_prices.{key}: missing {', '.join(missing)}")
+    return found
+
+
 def list_price_fields(turns: list[dict], prices: dict) -> dict:
     """What the window's tokens would cost at the configured per-million-token rates.
 
@@ -62,10 +72,9 @@ def list_price_fields(turns: list[dict], prices: dict) -> dict:
     """
     if not prices:
         return {"list_usd": None, "list_usd_unpriced_eit_pct": None}
-    for key, rate in prices.items():
-        missing = [usage for usage in COST_WEIGHTS if usage not in rate]
-        if missing:
-            raise RigopsError(f"config key ledger.list_prices.{key}: missing {', '.join(missing)}")
+    problems = price_problems(prices)
+    if problems:
+        raise RigopsError(problems[0])
     usd = unpriced = total = 0.0
     for turn in turns:
         rate = _rate(turn.get("model") or "", prices)
