@@ -52,13 +52,13 @@ Denials, denials hl, corrections, tier3 sess, and tool err/100 track interaction
 permission denials (all vs. headless-run only), user self-corrections, sessions that crossed
 the third context-nudge tier, and tool-result errors per 100 turns; a correction counts when
 it opens any of the first three non-blank lines of a message; one later goes uncounted.
-""" + OUTCOME_NOTE + (
+""" + starts.TURN1_NOTE + OUTCOME_NOTE + (
     "Machine form of the same rows: `ledger.jsonl`. Re-run with `--show` to print this table.\n\n")
 
 
 def md_columns(watch_projects: dict) -> list[tuple[str, str]]:
     per_project = [(f"turn1_{slug}", f"{slug} turn-1 p10") for slug in sorted(watch_projects)]
-    return BASE_MD_COLUMNS + per_project + TAIL_MD_COLUMNS + OUTCOME_COLUMNS
+    return BASE_MD_COLUMNS + starts.TURN1_COLUMNS + per_project + TAIL_MD_COLUMNS + OUTCOME_COLUMNS
 
 
 def model_family(model: str) -> str:
@@ -253,7 +253,7 @@ def build_row(at: dt.date, label: str, cfg=None, transcripts_dir=None) -> dict:
     row["fixed_tax_b"] = sum(size for _, size in tax_entries) if tax_entries else None
     row["fixed_tax_sha"] = ledger_row.fixed_tax_sha(tax_entries)
     row["config_sha"] = ledger_row.config_sha(cfg)
-    row.update(starts.ledger_fields(scanned.starts))
+    row.update({**starts.ledger_fields(scanned.starts), **starts.turn1_fields(started)})
     row.update(rebuilds.ledger_fields(scanned.rebuilds, scanned.rebuild_eit))
     row.update(outcome_fields(scanned, win, win_main, cfg))
     row.update(modelmix.ledger_fields(win_main, Path(transcripts_dir).parent / "settings.json"))

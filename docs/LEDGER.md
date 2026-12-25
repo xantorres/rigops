@@ -43,6 +43,7 @@ A resumed or forked session copies earlier calls into its own transcript. The le
 | `cache %` | `cache_read` divided by total context, window-wide - prompt-cache reuse rate. |
 | `turn-1 p10` | 10th-percentile context size of each session's *first* turn, this window. The floor a bare harness plus a small first prompt costs. |
 | `turn-1 p50` | Median of the same - a typical session start. |
+| `desktop turn-1 p50`, `cli turn-1 p50`, `headless turn-1 p50` | The same median for the sessions started on one surface, read from the entrypoint tag the harness writes in the transcript. A session whose first turn carried no context is left out, since it would pull the median toward zero. `turn1_sessions_by_surface` in `ledger.jsonl` is how many sessions each median covers. |
 | `Agent/100` | `Agent` tool calls per 100 main-thread turns (subagent transcripts excluded from both sides of the ratio). Delegation rate. |
 | `cheap-model EIT %` | Share of window EIT attributed to `sonnet`/`haiku`-family models, over all window turns - moves with the main session's model choice. |
 | `subagent cheap %` | Same share, restricted to turns whose transcript path contains `/subagents/` - the routing lever, isolated from the main session's model. |
@@ -111,6 +112,26 @@ Ad hoc usage report, independent of the ledger (no row is written).
 Every group, and the window as a whole, also reports `cost`: input-equivalent tokens at list-price ratios, with cache reads at 0.1x, cache writes at 1.25x (5-minute lifetime) or 2x (1-hour lifetime) and output at 5x, split by usage class (`read`, `write`, `out`, `in`). EIT itself is unchanged.
 
 Each ledger row records `rebuild_eit_pct` (all rebuild turns' share of main-thread EIT) and `rebuild_<class>_eit_pct` per class, and a built-in doctor lever watches the total.
+
+### `rigops hooks`
+
+What each hook guard did in a window, read from the hook decision log. It writes nothing and prints counts, guard names and dates, never a row's other fields.
+
+- `--since` - ISO date/time, `today`, or `-Nd` (default `-30d`).
+- `--until` - ISO date/time (default: now).
+- `--json`.
+- `--log-dir PATH` - directory holding `hooks.jsonl` and its dated rotations `hooks.jsonl.YYYY-MM-DD` (default `${XDG_STATE_HOME:-~/.local/state}/rigops`, also when `RIGOPS_STATE_DIR` points elsewhere).
+- `--retries` - also read session transcripts and count the denials followed by a call that went through (below).
+- `--usage` - also count what the window used per skill and per subagent type (below).
+- `--transcripts-dir PATH` - the transcripts `--retries` and `--usage` read (default: `transcripts_dir` from config). A path that is not a directory exits 2.
+
+rigops does not write this log. Your hook dispatcher appends one JSON object per hook run: `ts` (ISO, with a time zone), `event`, `branch` (the guard that answered) and, when the guard decided something, `decision`. Per guard the report counts `fires` (rows naming it), `denials` (`deny` or `block` on `PreToolUse`, a refused tool call), `blocks` (the same decisions on any other event, such as `Stop`), `rewrites` (`rewrite`) and its share of all denials. A line that is not a JSON object, or has no readable `ts`, or falls in the window without a guard name, is counted as skipped.
+
+`--retries` is a rough sign of a guard refusing work that then went ahead anyway. Each denial is matched to a call in its session's transcripts (the row's `session_id` and `tool`; subagent transcripts included): the nearest call of that tool that came back as an error and was logged no more than 120 seconds before the decision or 2 seconds after it, each call answering one denial. Per guard it counts `denials`, `matched`, `retried` (in the next 3 assistant turns of the same transcript, a call of the same kind returned without error) and `repeated` (one of those was the identical call). Two calls are of the same kind when they use the same tool and, for a shell command, run the same program: the first word after one leading `cd DIR &&` and any leading `VAR=value` words, without its directory. Identical means the same tool input, for a shell command the same text once runs of spaces are collapsed. The program is read from the command's first words, not parsed as shell: a quoted assignment, a command substitution or a leading comment line gives a wrong program and adds noise to `retried`. `share` is `retried` over `matched`.
+
+Read the two counts as bounds, not as a false-positive rate. `retried` overstates: another command of the same program passing says little about the one refused, and a guard that asks for a step first is meant to be followed by a success. `repeated` understates: a refused call is rarely sent again unchanged. A denial whose session transcript is gone stays unmatched and is left out of both.
+
+`--usage` adds two tables and needs no hook log. Per skill: `invocations` (calls of the `Skill` tool naming it, a plugin prefix dropped) and `reads` (`Read` calls on `skills/<name>/SKILL.md`; a `SKILL.md` anywhere else is not counted, so no other directory name is printed), main and subagent transcripts alike, a call that a resumed session's transcript repeats counted once. The two answer different questions, which is why counts of skill use disagree between tools: a skill can be invoked without its file being read, and read without being invoked. Per subagent type: `launches` (subagent transcripts with a turn in the window, typed by their sidecar, `unknown` without one; a transcript the reader cannot parse is left out), `model` (the model family that carried most of the type's EIT) and `eit/launch p50` (the median EIT of one launch, turns inside the window only), then from `dispatch.jsonl` in the log directory `dispatches` (its rows naming the type) and `tier` (the tier most asked for). rigops does not write that log either; a dispatcher appends `ts`, `agent` and `tier` per subagent it routes. Dispatches and launches come from different sources and need not agree. It prints skill names, subagent types and counts, never a call's arguments or a prompt.
 
 ### `rigops tax` / `rigops tax --history` / `rigops tax --starts` / `rigops tax --dead` / `rigops tax --groups`
 

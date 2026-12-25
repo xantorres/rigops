@@ -158,6 +158,7 @@ class SubprocessExitCodes(unittest.TestCase):
             ("tax --starts unreadable --since", ["tax", "--starts", "--since", "garbage"], {}, 2),
             ("tax --dead unreadable --until", ["tax", "--dead", "--until", "garbage"], {}, 2),
             ("eit unreadable --since", ["eit", "--since", "garbage"], {}, 2),
+            ("hooks unreadable --since", ["hooks", "--since", "garbage"], {}, 2),
         ]
         broken = {"extra_env": self._import_failure_env()}
         rows += [

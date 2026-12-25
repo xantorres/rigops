@@ -29,6 +29,7 @@ This page lists what rigops 1.x promises to scripts, CI jobs and the plugin: com
 | `rigops backlog` | `lint`, `add` | `lint` is a gate, experimental | `lint` |
 | `rigops eit` | | report, experimental | yes |
 | `rigops eval` | `run`, `diff`, `list` | `diff` is a gate, experimental | yes |
+| `rigops hooks` | | report, experimental | yes |
 | `rigops mine` | | report, experimental | no |
 | `rigops hook` | `session-start`, `user-prompt-submit` | plugin interface | no |
 
@@ -109,6 +110,7 @@ Read the payload for what went wrong and the exit code for whether it passed.
 | `rigops backlog lint --json` | `version`, `open`, `done`, `malformed`, `unknown_area`, `ok` |
 | `rigops eit --json` | `version`, `turns`, `eit_total`, `eit_per_turn`, `output_tokens_total`, `cache_hit_pct`, `ctx_mean`, `ctx_p50`, `ctx_p90`, `ctx_max`, `eit_share_over_300k_pct`, `top_tools`, `cost`, `cost_pct`, `by`, `top_groups`, `histogram`, `window` |
 | `rigops eit --rebuilds --json` | `version`, `count`, `main_eit`, `eit_pct`, `classes`, `largest` |
+| `rigops hooks --json` | `version`, `since`, `until`, `rows`, `skipped`, `denials`, `blocks`, `rewrites`, `guards` (each `guard`, `fires`, `denials`, `blocks`, `rewrites`, `denial_pct`); `--retries` adds `retries`: `turns`, `matched`, `unmatched`, `guards` (each `guard`, `denials`, `matched`, `retried`, `retried_pct`, `repeated`); `--usage` adds `usage`: `skills` (each `skill`, `invocations`, `reads`), `agents` (each `agent`, `dispatches`, `tier`, `launches`, `model`, `launch_eit_p50`) |
 
 In `ledger diff --json`, each entry of `deltas` carries `comparable`. Read one with `comparable` false as "no trend": the metric's rule changed between the two rows.
 
