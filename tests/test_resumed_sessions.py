@@ -92,5 +92,31 @@ class ResumedSessionTests(unittest.TestCase):
         self.assertEqual(len(corpus.scan(self.root, SINCE, UNTIL).turns), 4)
 
 
+class EmptyIdTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        calls = [_call("", "r1", minute) for minute in range(3)]
+        for call in calls:
+            call["message"]["content"][0]["id"] = ""
+        rows = [*calls, _said("", 3, CORRECTION), _said("", 4, CORRECTION),
+                _boundary("", 5), _boundary("", 6)]
+        path = self.root / "-Users-alice-app" / "a.jsonl"
+        path.parent.mkdir(parents=True)
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+    def test_rows_whose_id_is_empty_are_each_counted(self):
+        scanned = corpus.scan(self.root, SINCE, UNTIL)
+
+        self.assertEqual(len(scanned.turns), 3)
+        self.assertEqual(len(scanned.rebuilds), 2)
+        self.assertEqual(scanned.compactions, 2)
+        self.assertEqual(scanned.friction["prompts"], 2)
+
+    def test_tool_calls_whose_id_is_empty_are_each_counted(self):
+        self.assertEqual(starts.count_calls(SINCE, UNTIL, self.root), {"Bash": 3})
+
+
 if __name__ == "__main__":
     unittest.main()

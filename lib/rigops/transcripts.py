@@ -189,7 +189,7 @@ def turns_in_file(path, root, since, until, lines, counts=None) -> list[dict]:
         usage = message.get("usage")
         if not usage:
             continue
-        mid = message.get("id")
+        mid = message.get("id") or None
         if mid is None:
             key = ("none", none_key)
             none_key += 1

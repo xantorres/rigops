@@ -11,7 +11,7 @@ def once(turns: list[dict]) -> list[dict]:
 
 def claim(claimed: set | None, key) -> bool:
     """False when an earlier read already claimed ``key``; entries without one are all kept."""
-    if claimed is None or key is None:
+    if claimed is None or not key:
         return True
     if key in claimed:
         return False

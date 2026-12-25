@@ -80,7 +80,7 @@ def scan(path: str, since=None, until=None, lines=None, claimed=None) -> tuple[l
             between.add(f"{kind}:{sub}" if sub else str(kind))
             continue
         message = obj.get("message") or {}
-        usage, mid = message.get("usage"), message.get("id")
+        usage, mid = message.get("usage"), message.get("id") or None
         if not usage or (mid is not None and mid in seen):
             continue
         seen.add(mid)
@@ -184,7 +184,7 @@ def compactions_in_file(path: str, since, until, lines: list[str], claimed=None)
             continue
         if inside and f"{obj.get('type')}:{obj.get('subtype')}" == COMPACT:
             uuid = obj.get("uuid")
-            if claimed is not None and uuid is not None:
+            if claimed is not None and uuid:
                 if uuid in claimed:
                     continue
                 claimed.add(uuid)
