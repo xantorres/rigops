@@ -96,6 +96,9 @@ def main(argv: list[str] | None = None) -> int:
 
     report = hooklog.report(log_dir, since, until)
     tdir = rigops_config.expand(args.transcripts_dir) if args.transcripts_dir else None
+    if tdir is not None and not tdir.is_dir():
+        print(f"error: --transcripts-dir not found: {tdir}", file=sys.stderr)
+        return 2
     if args.retries:
         report["retries"] = hookretry.retries(log_dir, since, until, tdir)
     if args.usage:

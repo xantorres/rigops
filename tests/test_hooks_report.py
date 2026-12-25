@@ -126,9 +126,37 @@ class GuardCountTests(_LogDir):
             {**good, "ts": "2026-03-02T10:00:00"},
             no_guard,
             {**good, "branch": ""},
+            "[" * 200_000,
         ])
 
-        self.assertEqual((report["rows"], report["skipped"]), (1, 7))
+        self.assertEqual((report["rows"], report["skipped"]), (1, 8))
+
+    def test_a_decision_that_is_not_text_is_no_decision(self):
+        report = self.report([
+            row("2026-03-02T10:00:00Z", "path_guard", ["deny"]),
+            row("2026-03-02T10:01:00Z", "path_guard", {"deny": True}),
+        ])
+
+        guard = self.guard(report, "path_guard")
+        self.assertEqual((guard["fires"], guard["denials"], guard["rewrites"]), (2, 0, 0))
+
+    def test_a_row_outside_the_window_is_not_a_skipped_row(self):
+        no_guard = {"ts": "2026-03-02T10:00:00Z", "event": "PreToolUse"}
+        report = self.report([
+            {**no_guard, "ts": "2026-02-27T10:00:00Z"},
+            {**no_guard, "ts": "2026-04-02T10:00:00Z"},
+            no_guard,
+        ])
+
+        self.assertEqual((report["rows"], report["skipped"]), (0, 1))
+
+    @unittest.skipIf(os.geteuid() == 0, "root lists any directory")
+    def test_a_directory_that_cannot_be_listed_is_an_empty_report(self):
+        write_log(self.dir / "hooks.jsonl", [row("2026-03-02T10:00:00Z", "path_guard", "deny")])
+        self.dir.chmod(0)
+        self.addCleanup(self.dir.chmod, 0o700)
+
+        self.assertEqual(self.report()["rows"], 0)
 
     def test_totals_add_up_across_guards(self):
         report = self.report(
@@ -285,6 +313,17 @@ class HooksCommandTests(_LogDir):
             hooks_cli.main([*WINDOW, "--json"])
 
         self.assertEqual(json.loads(out.getvalue())["denials"], 1)
+
+    def test_a_transcripts_directory_that_does_not_exist_exits_2(self):
+        missing = self.dir.parent / "nowhere"
+        for flag in ("--retries", "--usage"):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                code = hooks_cli.main(["--log-dir", str(self.dir), flag,
+                                       "--transcripts-dir", str(missing)])
+
+            self.assertEqual(code, 2, flag)
+            self.assertIn(str(missing), err.getvalue())
 
     def test_an_unreadable_since_exits_2(self):
         err = io.StringIO()

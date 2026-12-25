@@ -74,7 +74,7 @@ def _load(path) -> tuple:
                 continue
             try:
                 entry = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 continue
             message = entry.get("message") if isinstance(entry, dict) else None
             content = message.get("content") if isinstance(message, dict) else None

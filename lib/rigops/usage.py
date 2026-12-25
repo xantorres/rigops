@@ -12,6 +12,8 @@ from rigops import hooklog, levers, transcripts
 
 DISPATCH_LOG = "dispatch.jsonl"
 SKILL_FILE = "SKILL.md"
+SKILLS_DIR = "skills"
+UNREADABLE = (AttributeError, TypeError, ValueError, RecursionError)
 
 
 def _skill_use(call: dict) -> tuple | None:
@@ -24,9 +26,10 @@ def _skill_use(call: dict) -> tuple | None:
         skill = named.rsplit(":", 1)[-1] if isinstance(named, str) else ""
         return ("invocations", skill) if skill else None
     file = tool_input.get("file_path") if call.get("name") == "Read" else None
-    if isinstance(file, str) and os.path.basename(file) == SKILL_FILE:
-        skill = os.path.basename(os.path.dirname(file))
-        return ("reads", skill) if skill else None
+    parts = file.split("/")[-3:] if isinstance(file, str) else ()
+    # Only skills/<name>/SKILL.md: any other parent directory is a path, not a skill name.
+    if len(parts) == 3 and parts[0] == SKILLS_DIR and parts[1] and parts[2] == SKILL_FILE:
+        return ("reads", parts[1])
     return None
 
 
@@ -36,7 +39,7 @@ def _skill_uses(lines, since, until, seen):
             continue
         try:
             entry = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if not isinstance(entry, dict) or entry.get("type") != "assistant":
             continue
@@ -75,12 +78,22 @@ def _scan(since, until, transcripts_dir) -> tuple:
         for count, skill in _skill_uses(lines, since, until, seen):
             skills[skill][count] += 1
         kind = transcripts.agent_type(path)
-        turns = transcripts.turns_in_file(path, root, since, until, lines) if kind else []
-        if turns:
-            launches[kind].append(sum(transcripts.eit(turn) for turn in turns))
-            for turn in turns:
-                families[kind][levers.model_family(turn["model"])] += transcripts.eit(turn)
+        if kind:
+            _add_launch(kind, path, root, since, until, lines, launches, families)
     return skills, launches, families
+
+
+def _add_launch(kind, path, root, since, until, lines, launches, families) -> None:
+    try:
+        turns = transcripts.turns_in_file(path, root, since, until, lines)
+        spent = Counter()
+        for turn in turns:
+            spent[levers.model_family(turn["model"])] += transcripts.eit(turn)
+    except UNREADABLE:
+        return
+    if turns:
+        launches[kind].append(sum(spent.values()))
+        families[kind].update(spent)
 
 
 def _dispatches(log_dir, since, until) -> dict:

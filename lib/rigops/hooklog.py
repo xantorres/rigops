@@ -18,10 +18,11 @@ STAMP = "%Y-%m-%dT%H:%M:%SZ"
 
 def log_files(log_dir) -> list:
     log_dir = Path(log_dir)
-    if not log_dir.is_dir():
+    try:
+        return sorted(p for p in log_dir.iterdir()
+                      if p.is_file() and (p.name == LOG_NAME or ROTATED.fullmatch(p.name)))
+    except OSError:
         return []
-    return sorted(p for p in log_dir.iterdir()
-                  if p.is_file() and (p.name == LOG_NAME or ROTATED.fullmatch(p.name)))
 
 
 def moment(stamp):
@@ -45,7 +46,7 @@ def rows(path: Path):
                 continue
             try:
                 row = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 row = None
             yield row if isinstance(row, dict) else None
 
@@ -54,6 +55,8 @@ def outcome(row) -> str | None:
     """Which count a row adds to besides `fires`: a refusal stops a tool call (denial)
     or, on any other event, the turn's end (block)."""
     decision = row.get("decision")
+    if not isinstance(decision, str):
+        return None
     if decision in REFUSALS:
         return "denials" if row.get("event") == TOOL_GATE else "blocks"
     return "rewrites" if decision == "rewrite" else None
@@ -77,10 +80,10 @@ def report(log_dir, since, until) -> dict:
         for row in rows(path):
             when = moment(row.get("ts")) if row else None
             name = row.get("branch") if row else None
+            if when is not None and not since <= when < until:
+                continue
             if when is None or not isinstance(name, str) or not name:
                 skipped += 1
-                continue
-            if not since <= when < until:
                 continue
             seen += 1
             counts = guards.setdefault(name, dict.fromkeys(COUNTS, 0))

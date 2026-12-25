@@ -142,6 +142,12 @@ class SkillTests(_Fixture):
 
         self.assertEqual(self.report()["skills"], [])
 
+    def test_a_skill_file_outside_a_skills_directory_is_not_counted(self):
+        self.session(turn("m1", read("/home/alice/web-app/SKILL.md"), read("./SKILL.md"),
+                          read("skills/SKILL.md"), read("/home/alice/skills/a/b/SKILL.md")))
+
+        self.assertEqual(self.report()["skills"], [])
+
     def test_calls_outside_the_window_are_left_out(self):
         self.session(turn("m1", invoke("deploy"), ts=BEFORE), turn("m2", invoke("deploy")),
                      turn("m3", invoke("deploy"), ts=AFTER))
@@ -163,7 +169,7 @@ class SkillTests(_Fixture):
         self.assertEqual(self.report()["skills"], [])
 
     def test_unreadable_lines_are_skipped(self):
-        self.session('{"type": "assistant", "Skill" torn', '["Skill"]',
+        self.session('{"type": "assistant", "Skill" torn', '["Skill"]', "[" * 200_000 + '"Skill"',
                      '{"type": "assistant", "message": "Skill"}',
                      {**turn("m0", invoke("deploy")), "timestamp": "Skill o\'clock"},
                      turn("m1", invoke("deploy")))
@@ -209,6 +215,15 @@ class AgentTests(_Fixture):
         self.launch("explorer", turn("m1", tokens=500, model="claude-opus-4"))
 
         self.assertEqual(self.agent("explorer")["model"], "opus")
+
+    def test_a_launch_the_reader_cannot_parse_is_left_out(self):
+        self.launch("explorer", turn("m1", tokens=100))
+        self.launch("explorer", turn("m1", tokens=100, ts="2026-03-02T10:00:00"))
+        self.launch("explorer", {**turn("m1", tokens=100), "message": "torn"})
+        self.launch("explorer", turn("m1", tokens="many"))
+        self.launch("explorer", "[" * 200_000)
+
+        self.assertEqual(self.agent("explorer")["launches"], 1)
 
     def test_a_main_session_is_not_a_launch(self):
         self.session(turn("m1", tokens=100))

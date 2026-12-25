@@ -203,6 +203,40 @@ class MatchingTests(_Fixture):
 
         self.assertEqual(self.only_guard()["matched"], 0)
 
+    def test_a_refused_call_two_minutes_before_the_denial_is_matched(self):
+        self.hooks(deny("10:02:00"))
+        self.transcript(refused(clock="10:00:00"))
+
+        self.assertEqual(self.only_guard()["matched"], 1)
+
+    def test_a_refused_call_a_second_more_than_two_minutes_before_is_not_matched(self):
+        self.hooks(deny("10:02:01"))
+        self.transcript(refused(clock="10:00:00"))
+
+        self.assertEqual(self.only_guard()["matched"], 0)
+
+    def test_a_call_logged_two_seconds_after_the_denial_is_matched(self):
+        self.hooks(deny("09:59:58"))
+        self.transcript(refused(clock="10:00:00"))
+
+        self.assertEqual(self.only_guard()["matched"], 1)
+
+    def test_a_call_logged_three_seconds_after_the_denial_is_not_matched(self):
+        self.hooks(deny("09:59:57"))
+        self.transcript(refused(clock="10:00:00"))
+
+        self.assertEqual(self.only_guard()["matched"], 0)
+
+    def test_of_two_refused_calls_the_one_nearest_the_denial_is_matched(self):
+        self.hooks(deny("10:00:00"))
+        self.transcript([
+            call("m0", "09:59:30", "c0", "git push"), result("09:59:31", "c0", error=True),
+            *refused(),
+            *went_through("m2", "10:00:05", "c2", "git status")])
+
+        guard = self.only_guard()
+        self.assertEqual((guard["matched"], guard["retried"]), (1, 0))
+
     def test_a_call_that_went_through_is_not_matched(self):
         self.hooks(deny("10:00:00"))
         self.transcript(went_through("m1", "10:00:00.200", "c1", DENIED))
@@ -272,6 +306,7 @@ class MatchingTests(_Fixture):
         junk = [
             '{"type": "assistant", torn',
             '["assistant"]',
+            "[" * 200_000 + '"assistant"',
             '{"type": "assistant", "message": "tool_result"}',
             json.dumps({"type": "assistant", "message": {"id": ["m"], "content": [
                 {"type": "tool_use", "id": ["c"], "name": "Bash", "input": {}}]}}),
