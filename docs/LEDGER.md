@@ -41,6 +41,7 @@ EIT = input + 1.25 * cache_creation + 0.1 * cache_read
 | `cache %` | `cache_read` divided by total context, window-wide - prompt-cache reuse rate. |
 | `turn-1 p10` | 10th-percentile context size of each session's *first* turn, this window. The floor a bare harness plus a small first prompt costs. |
 | `turn-1 p50` | Median of the same - a typical session start. |
+| `desktop turn-1 p50`, `cli turn-1 p50`, `headless turn-1 p50` | The same median for the sessions started on one surface, read from the entrypoint tag the harness writes in the transcript. A session whose first turn carried no context is left out, since it would pull the median toward zero. `turn1_sessions_by_surface` in `ledger.jsonl` is how many sessions each median covers. |
 | `Agent/100` | `Agent` tool calls per 100 main-thread turns (subagent transcripts excluded from both sides of the ratio). Delegation rate. |
 | `cheap-model EIT %` | Share of window EIT attributed to `sonnet`/`haiku`-family models, over all window turns - moves with the main session's model choice. |
 | `subagent cheap %` | Same share, restricted to turns whose transcript path contains `/subagents/` - the routing lever, isolated from the main session's model. |

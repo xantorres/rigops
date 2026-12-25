@@ -17,6 +17,12 @@ from rigops import transcripts
 
 SHAPE_TYPE = "api-request-shape"
 BUILTIN = "builtin"
+SURFACES = ("desktop", "cli", "headless")
+TURN1_COLUMNS = [(f"turn1_p50_{name}", f"{name} turn-1 p50") for name in SURFACES]
+TURN1_NOTE = """\
+Desktop, cli and headless turn-1 p50 split the typical session start by surface, leaving out
+sessions whose first turn carried no context.
+"""
 
 
 surface = transcripts.surface
@@ -272,3 +278,18 @@ def ledger_fields(starts: list[dict]) -> dict:
         "start_tool_chars": tool_chars,
         "tool_chars_p50": tool_chars,
     }
+
+
+def turn1_fields(first_turns: list[dict]) -> dict:
+    """Median first-turn context per surface; a start that carried no context is left out."""
+    sizes = defaultdict(list)
+    for turn in first_turns:
+        size = transcripts.ctx(turn)
+        if size:
+            sizes[turn.get("surface")].append(size)
+    fields = {
+        f"turn1_p50_{name}": round(statistics.median(sizes[name])) if sizes[name] else None
+        for name in SURFACES
+    }
+    fields["turn1_sessions_by_surface"] = {name: len(sizes[name]) for name in SURFACES}
+    return fields
