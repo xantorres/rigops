@@ -14,6 +14,14 @@ SKILL_HEADERS = ("skill", "invocations", "reads")
 AGENT_HEADERS = ("agent", "dispatches", "tier", "launches", "model", "eit/launch p50")
 
 
+def _table(rows: list, headers: tuple) -> str:
+    # A name read from a log can hold a lone surrogate, which a UTF-8 stream refuses.
+    return fmt.table(
+        [[str(cell).encode("utf-8", "backslashreplace").decode() for cell in row]
+         for row in rows],
+        headers)
+
+
 def print_human(report: dict) -> None:
     print(f"hook decisions {report['since']} to {report['until']}: {report['rows']} rows, "
           f"denials {report['denials']}, blocks {report['blocks']}, "
@@ -23,7 +31,7 @@ def print_human(report: dict) -> None:
          g["rewrites"])
         for g in report["guards"]
     ]
-    print(fmt.table(rows, HEADERS))
+    print(_table(rows, HEADERS))
     if report["skipped"]:
         print(f"unreadable rows skipped: {report['skipped']}")
 
@@ -37,7 +45,7 @@ def print_retries(retries: dict) -> None:
          "-" if g["retried_pct"] is None else f"{g['retried_pct']:.1f}%", g["repeated"])
         for g in retries["guards"]
     ]
-    print(fmt.table(rows, RETRY_HEADERS))
+    print(_table(rows, RETRY_HEADERS))
 
 
 def _or_dash(value):
@@ -47,8 +55,8 @@ def _or_dash(value):
 def print_usage(used: dict) -> None:
     print()
     if used["skills"]:
-        print(fmt.table([(s["skill"], s["invocations"], s["reads"]) for s in used["skills"]],
-                        SKILL_HEADERS))
+        print(_table([(s["skill"], s["invocations"], s["reads"]) for s in used["skills"]],
+                     SKILL_HEADERS))
     else:
         print("no skill use in the window")
     print()
@@ -58,7 +66,7 @@ def print_usage(used: dict) -> None:
              _or_dash(a["model"]), _or_dash(a["launch_eit_p50"]))
             for a in used["agents"]
         ]
-        print(fmt.table(rows, AGENT_HEADERS))
+        print(_table(rows, AGENT_HEADERS))
     else:
         print("no subagent use in the window")
 

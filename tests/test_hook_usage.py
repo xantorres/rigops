@@ -383,6 +383,23 @@ class CommandTests(_Fixture):
                            "look at", "SKILL.md"):
                 self.assertNotIn(marker, out.replace(str(self.logs), ""))
 
+    def test_names_with_a_lone_surrogate_still_print_as_text(self):
+        self.session(turn("m1", invoke("odd\ud800skill")))
+        self.launch("odd\ud800agent", turn("m1", tokens=100))
+        raw = io.BytesIO()
+        out = io.TextIOWrapper(raw, encoding="utf-8")
+
+        with contextlib.redirect_stdout(out):
+            code = hooks_cli.main([
+                "--log-dir", str(self.logs), "--transcripts-dir", str(self.transcripts),
+                *WINDOW, "--usage"])
+        out.flush()
+
+        self.assertEqual(code, 0)
+        printed = raw.getvalue().decode()
+        self.assertIn("odd\\ud800skill", printed)
+        self.assertIn("odd\\ud800agent", printed)
+
     def test_without_the_flag_no_usage_is_printed(self):
         self.sample()
 

@@ -333,6 +333,22 @@ class HooksCommandTests(_LogDir):
         self.assertEqual(code, 0)
         self.assertIn("path_guard", out)
 
+    def test_a_guard_name_with_a_lone_surrogate_still_prints_as_text(self):
+        write_log(self.dir / "hooks.jsonl",
+                  [row("2026-03-02T10:00:00Z", "odd\ud800guard", "deny")])
+        projects = self.dir.parent / "projects"
+        projects.mkdir()
+        raw = io.BytesIO()
+        out = io.TextIOWrapper(raw, encoding="utf-8")
+
+        with contextlib.redirect_stdout(out):
+            code = hooks_cli.main(["--log-dir", str(self.dir), *WINDOW, "--retries",
+                                   "--transcripts-dir", str(projects)])
+        out.flush()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(raw.getvalue().decode().count("odd\\ud800guard"), 2)
+
     def test_an_unreadable_since_exits_2(self):
         err = io.StringIO()
 
