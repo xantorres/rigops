@@ -132,7 +132,8 @@ def boundary(minutes: float) -> dict:
 
 def tool_turn(mid: str, minutes: float, created: int, read: int) -> dict:
     row = turn(mid, minutes, created, read)
-    row["message"]["content"] = [{"type": "tool_use", "id": f"t-{mid}", "name": "Read", "input": {}}]
+    call = {"type": "tool_use", "id": f"t-{mid}", "name": "Read", "input": {}}
+    row["message"]["content"] = [call]
     return row
 
 
