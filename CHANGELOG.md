@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0rc11] - 2026-12-25
+
 ### Added
 
 - Experimental: `ledger write` records how concentrated spend is (`tree_top10_eit_pct`, `tree_launches_p90`), compactions per 1,000 main-thread tool calls (`compactions_per_1k_calls`), the share of subagent launches whose files the parent session read again (`subagent_reread_pct`) and, with `ledger.list_prices` set, the window at list price (`list_usd`). `docs/LEDGER.md` defines each column.
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rigops hooks` exits 2 for a missing `--transcripts-dir` only when `--retries` or `--usage` reads it.
 - The `rigops hooks` tables show a name holding a lone surrogate escaped, instead of failing to print.
 - `hooks --usage` skips an assistant line with a wrongly typed field and keeps the rest of the launch, instead of dropping the whole launch.
+- `lines_parsed` in a ledger row no longer counts an assistant line with a wrongly typed field, so the parse warning now covers those lines too.
 
 ## [1.0.0rc10] - 2026-12-22
 
