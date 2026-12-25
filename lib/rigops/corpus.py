@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from rigops import rebuilds, starts, transcripts, trees
+from rigops import calls, rebuilds, starts, transcripts, trees
 from rigops.detector import BUILTIN
 
 
@@ -27,6 +27,8 @@ def scan(root, since, until, headless_projects=(), detector=BUILTIN) -> Corpus:
     """
     out = Corpus()
     counts = {"seen": 0, "parsed": 0}
+    rebuild_calls: set = set()
+    boundaries: set = set()
     for path in transcripts.find_transcripts(root):
         lines = transcripts.read_lines(path)
         if lines is None:
@@ -37,11 +39,14 @@ def scan(root, since, until, headless_projects=(), detector=BUILTIN) -> Corpus:
         start = starts.start_in_window(path, root, since, until, lines=lines)
         if start is not None:
             out.starts.append(start)
-        hits, spent = rebuilds.scan_file(path, root, since, until, lines)
+        hits, spent = rebuilds.scan_file(
+            path, root, since, until, lines, rebuild_calls)
         out.rebuilds.extend(hits)
         out.rebuild_eit += spent
-        out.compactions += rebuilds.compactions_in_file(path, since, until, lines)
+        out.compactions += rebuilds.compactions_in_file(
+            path, since, until, lines, boundaries)
         out.reads.extend(trees.reads_in_file(path, since, until, lines))
+    out.turns = calls.once(out.turns)
     out.starts.sort(key=lambda s: s["ts"])
     out.rebuilds.sort(key=lambda h: h["ts"])
     out.lines_seen, out.lines_parsed = counts["seen"], counts["parsed"]

@@ -23,6 +23,8 @@ EIT = input + 1.25 * cache_creation + 0.1 * cache_read
 
 ## Columns
 
+A resumed or forked session copies earlier calls into its own transcript. Turns, rebuilds and compactions count each call (`message.id` plus `requestId`) or boundary once; prompts and tool errors are counted per transcript line.
+
 | Column | Meaning |
 |---|---|
 | `date` | Row's date (`YYYY-MM-DD`). |
