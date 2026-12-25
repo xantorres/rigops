@@ -92,6 +92,55 @@ class ResumedSessionTests(unittest.TestCase):
         self.assertEqual(len(corpus.scan(self.root, SINCE, UNTIL).turns), 4)
 
 
+    def test_a_copy_that_sorts_first_under_a_new_session_owns_the_copied_calls(self):
+        self._write("0.jsonl", [_said("p1", 0, CORRECTION),
+                                _call("m1", "r1", 0, session="s3"),
+                                _call("m2", "r2", 2, session="s3"),
+                                _call("m4", "r4", 4, session="s3")])
+
+        turns = corpus.scan(self.root, SINCE, UNTIL).turns
+
+        self.assertEqual([(Path(t["path"]).name, t["session"]) for t in turns],
+                         [("0.jsonl", "s3"), ("0.jsonl", "s3"), ("0.jsonl", "s3"),
+                          ("b.jsonl", "s2")])
+        self.assertEqual(starts.count_calls(SINCE, UNTIL, self.root), {"Bash": 4})
+
+    def test_a_call_copied_into_a_subagent_transcript_stays_with_the_main_one(self):
+        self._write("a/subagents/agent-1.jsonl",
+                    [_call("m1", "r1", 0), _call("m5", "r5", 5)])
+
+        turns = corpus.scan(self.root, SINCE, UNTIL).turns
+
+        owners = [Path(t["path"]).name for t in turns]
+        self.assertEqual((owners.count("a.jsonl"), owners.count("agent-1.jsonl")), (2, 1))
+        self.assertEqual(starts.count_calls(SINCE, UNTIL, self.root), {"Bash": 4})
+
+
+class NoIdTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        call = _call("m1", "r1", 0)
+        del call["requestId"], call["message"]["id"], call["message"]["content"][0]["id"]
+        said = _said("p1", 1, CORRECTION)
+        boundary = _boundary("u1", 2)
+        del said["uuid"], boundary["uuid"]
+        rows = [call, call, said, said, boundary, boundary]
+        for name in ("a.jsonl", "b.jsonl"):
+            path = self.root / "-Users-alice-app" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+    def test_rows_without_any_id_are_all_counted(self):
+        scanned = corpus.scan(self.root, SINCE, UNTIL)
+
+        self.assertEqual(len(scanned.turns), 4)
+        self.assertEqual(scanned.compactions, 4)
+        self.assertEqual(scanned.friction["prompts"], 4)
+        self.assertEqual(starts.count_calls(SINCE, UNTIL, self.root), {"Bash": 4})
+
+
 class EmptyIdTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
