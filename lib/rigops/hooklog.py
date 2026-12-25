@@ -24,12 +24,13 @@ def log_files(log_dir) -> list:
                   if p.is_file() and (p.name == LOG_NAME or ROTATED.fullmatch(p.name)))
 
 
-def _moment(row):
+def moment(stamp):
+    """The instant a timestamp names; None unless it is ISO text carrying a time zone."""
     try:
-        moment = transcripts.parse_ts(row["ts"])
-    except (KeyError, AttributeError, TypeError, ValueError):
+        parsed = transcripts.parse_ts(stamp)
+    except (AttributeError, TypeError, ValueError):
         return None
-    return moment if moment.tzinfo else None
+    return parsed if parsed.tzinfo else None
 
 
 def _rows(path: Path):
@@ -58,17 +59,28 @@ def outcome(row) -> str | None:
     return "rewrites" if decision == "rewrite" else None
 
 
+def denied_calls(log_dir, since, until):
+    """Yield (instant, row) for each tool call a guard refused in the window."""
+    for path in log_files(log_dir):
+        for row in _rows(path):
+            when = moment(row.get("ts")) if row else None
+            if when is None or not since <= when < until or outcome(row) != "denials":
+                continue
+            if isinstance(row.get("branch"), str) and row["branch"]:
+                yield when, row
+
+
 def report(log_dir, since, until) -> dict:
     guards: dict = {}
     seen = skipped = 0
     for path in log_files(log_dir):
         for row in _rows(path):
-            moment = _moment(row) if row else None
+            when = moment(row.get("ts")) if row else None
             name = row.get("branch") if row else None
-            if moment is None or not isinstance(name, str) or not name:
+            if when is None or not isinstance(name, str) or not name:
                 skipped += 1
                 continue
-            if not since <= moment < until:
+            if not since <= when < until:
                 continue
             seen += 1
             counts = guards.setdefault(name, dict.fromkeys(COUNTS, 0))

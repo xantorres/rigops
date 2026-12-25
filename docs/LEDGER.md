@@ -119,8 +119,14 @@ What each hook guard did in a window, read from the hook decision log. It writes
 - `--until` - ISO date/time (default: now).
 - `--json`.
 - `--log-dir PATH` - directory holding `hooks.jsonl` and its dated rotations `hooks.jsonl.YYYY-MM-DD` (default `${XDG_STATE_HOME:-~/.local/state}/rigops`, also when `RIGOPS_STATE_DIR` points elsewhere).
+- `--retries` - also read session transcripts and count the denials followed by a call that went through (below).
+- `--transcripts-dir PATH` - the transcripts `--retries` reads (default: `transcripts_dir` from config).
 
 rigops does not write this log. Your hook dispatcher appends one JSON object per hook run: `ts` (ISO, with a time zone), `event`, `branch` (the guard that answered) and, when the guard decided something, `decision`. Per guard the report counts `fires` (rows naming it), `denials` (`deny` or `block` on `PreToolUse`, a refused tool call), `blocks` (the same decisions on any other event, such as `Stop`), `rewrites` (`rewrite`) and its share of all denials. A line that is not a JSON object, or has no readable `ts` or guard name, is counted as skipped.
+
+`--retries` is a rough sign of a guard refusing work that then went ahead anyway. Each denial is matched to a call in its session's transcripts (the row's `session_id` and `tool`; subagent transcripts included): the nearest call of that tool that came back as an error and was logged no more than 120 seconds before the decision or 2 seconds after it, each call answering one denial. Per guard it counts `denials`, `matched`, `retried` (in the next 3 assistant turns of the same transcript, a call of the same kind returned without error) and `repeated` (one of those was the identical call). Two calls are of the same kind when they use the same tool and, for a shell command, run the same program: the first word after one leading `cd DIR &&` and any leading `VAR=value` words, without its directory. Identical means the same tool input, for a shell command the same text once runs of spaces are collapsed. `share` is `retried` over `matched`.
+
+Read the two counts as bounds, not as a false-positive rate. `retried` overstates: another command of the same program passing says little about the one refused, and a guard that asks for a step first is meant to be followed by a success. `repeated` understates: a refused call is rarely sent again unchanged. A denial whose session transcript is gone stays unmatched and is left out of both.
 
 ### `rigops tax` / `rigops tax --history` / `rigops tax --starts` / `rigops tax --dead` / `rigops tax --groups`
 

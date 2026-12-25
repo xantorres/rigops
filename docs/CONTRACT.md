@@ -110,7 +110,7 @@ Read the payload for what went wrong and the exit code for whether it passed.
 | `rigops backlog lint --json` | `version`, `open`, `done`, `malformed`, `unknown_area`, `ok` |
 | `rigops eit --json` | `version`, `turns`, `eit_total`, `eit_per_turn`, `output_tokens_total`, `cache_hit_pct`, `ctx_mean`, `ctx_p50`, `ctx_p90`, `ctx_max`, `eit_share_over_300k_pct`, `top_tools`, `cost`, `cost_pct`, `by`, `top_groups`, `histogram`, `window` |
 | `rigops eit --rebuilds --json` | `version`, `count`, `main_eit`, `eit_pct`, `classes`, `largest` |
-| `rigops hooks --json` | `version`, `since`, `until`, `rows`, `skipped`, `denials`, `blocks`, `rewrites`, `guards` (each `guard`, `fires`, `denials`, `blocks`, `rewrites`, `denial_pct`) |
+| `rigops hooks --json` | `version`, `since`, `until`, `rows`, `skipped`, `denials`, `blocks`, `rewrites`, `guards` (each `guard`, `fires`, `denials`, `blocks`, `rewrites`, `denial_pct`); `--retries` adds `retries`: `turns`, `matched`, `unmatched`, `guards` (each `guard`, `denials`, `matched`, `retried`, `retried_pct`, `repeated`) |
 
 In `ledger diff --json`, each entry of `deltas` carries `comparable`. Read one with `comparable` false as "no trend": the metric's rule changed between the two rows.
 
