@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
-from rigops import ledger_row, levers
+from rigops import ledger_row, levers, transcripts
 from rigops.doctor import check_levers
 from rigops.errors import RigopsError
 
@@ -59,6 +59,17 @@ class RowCountsTests(unittest.TestCase):
             row = levers.build_row(AT, "", cfg=CFG, transcripts_dir=Path(tmp))
         self.assertEqual((row["lines_seen"], row["lines_parsed"]), (35, 31))
         self.assertEqual(row["turns"], 31)
+
+    def test_an_assistant_line_with_wrong_types_counts_as_unparsed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main, _ = make_corpus(Path(tmp), good=30)
+            lines = [json.loads(_turn(10, n)) for n in (90, 91)]
+            lines[0]["message"]["usage"]["input_tokens"] = "many"
+            lines[1]["message"]["id"] = ["m"]
+            counts = {"seen": 0, "parsed": 0}
+            found = transcripts.turns_in_file(
+                str(main), Path(tmp), None, None, [json.dumps(line) for line in lines], counts)
+        self.assertEqual((found, counts), ([], {"seen": 2, "parsed": 0}))
 
     def test_each_transcript_file_is_opened_once_per_row(self):
         opened: Counter = Counter()

@@ -225,6 +225,23 @@ class AgentTests(_Fixture):
 
         self.assertEqual(self.agent("explorer")["launches"], 1)
 
+    def test_a_line_with_wrong_types_does_not_drop_the_rest_of_its_launch(self):
+        def bad(**message):
+            row = turn("m-bad", tokens=900)
+            row["message"].update(message)
+            return row
+
+        self.launch(
+            "explorer", turn("m1", tokens=100), {**turn("m2"), "message": "torn"},
+            bad(id=["m"]), bad(model=7), bad(content=7), bad(usage="many"),
+            bad(usage={"input_tokens": "many"}), bad(usage={"cache_creation": 7}),
+            bad(content=[{"type": "text", "text": 7}]), {**bad(), "requestId": ["r"]},
+            {**bad(), "sessionId": ["s"]}, {**bad(), "timestamp": 7},
+            turn("m3", tokens=200))
+
+        explorer = self.agent("explorer")
+        self.assertEqual((explorer["launches"], explorer["launch_eit_p50"]), (1, 300))
+
     def test_a_main_session_is_not_a_launch(self):
         self.session(turn("m1", tokens=100))
 

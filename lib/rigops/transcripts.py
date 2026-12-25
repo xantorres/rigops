@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path
 
-from rigops import calls
+from rigops import calls, linetypes
 from rigops import config as rigops_config
 from rigops.detector import BUILTIN, first_nonblank_line
 from rigops.errors import RigopsError
@@ -160,7 +160,7 @@ def turns_in_file(path, root, since, until, lines, counts=None) -> list[dict]:
     usage and timestamp are taken from the last line seen per message.id.
     Lines with no message.id are each treated as their own turn.
     ``counts`` (a dict with ``seen`` and ``parsed``) accumulates how many non-blank
-    lines there were and how many were JSON objects.
+    lines there were and how many were JSON objects (a wrongly typed one is not).
     """
     turns = []
     proj = project_label(path, root)
@@ -178,7 +178,7 @@ def turns_in_file(path, root, since, until, lines, counts=None) -> list[dict]:
             obj = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(obj, dict):
+        if not isinstance(obj, dict) or not linetypes.well_typed(obj):
             continue
         if counts is not None:
             counts["parsed"] += 1
