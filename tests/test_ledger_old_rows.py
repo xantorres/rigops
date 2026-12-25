@@ -9,20 +9,10 @@ from pathlib import Path
 
 from tests.support import RIGOPS, path_with_failing_sources
 
-OLD_ROW = {
-    "version": 1, "metric_defs": {"corrections": 2}, "date": "2026-08-01", "label": "old",
-    "window": {"since": "2026-07-25T00:00:00+00:00", "until": "2026-08-01T00:00:00+00:00",
-               "days": 7},
-    "turns": 100, "window_empty": False, "lines_seen": 200, "lines_parsed": 200, "sessions": 4,
-    "eit_total": 500000, "eit_per_turn": 5000, "eit_per_turn_30d": 5000, "out_per_turn": 300,
-    "text_per_prompt": 120, "ctx_p50": 60000, "ctx_mean": 61000, "over300k_pct": 0.0,
-    "cache_hit_pct": 92.5, "turn1_p10": 20000, "turn1_p50": 24000, "agent_per_100": 4.5,
-    "cheap_model_eit_pct": 10.0, "subagent_cheap_eit_pct": 50.0,
-    "eit_pct_by_model": {"opus": 90.0, "sonnet": 10.0}, "denials": 1, "denials_headless": 0,
-    "corrections": 4, "tier3_breaches": 0, "tool_err_per_100": 2.5, "cost_by_surface": {},
-    "fixed_tax_b": 12000, "rebuild_eit_pct": 0.0, "sources": {"ccusage": None},
-}
-OLD_ROWS = [OLD_ROW, {**OLD_ROW, "date": "2026-08-08", "eit_per_turn": 5100}]
+RELEASED_ROW = Path(__file__).parent / "fixtures" / "ledger" / "released-row-v1.json"
+OLD_ROW = {**json.loads(RELEASED_ROW.read_text()), "date": "2026-08-01", "label": "old"}
+OLD_ROWS = [OLD_ROW, {**OLD_ROW, "date": "2026-08-08",
+                      "eit_per_turn": OLD_ROW["eit_per_turn"] + 100}]
 OLD_MARKDOWN = (
     "# Token ledger\n\n| date | label | turns | sessions | tool err/100 |\n"
     "|---|---|---|---|---|\n| 2026-08-01 | old | 100 | 4 | 2.5 |\n"
@@ -67,8 +57,14 @@ class OldLedgerTests(unittest.TestCase):
         self.assertNotIn("list_usd", diff["deltas"])
 
     def test_a_new_row_beside_old_ones_leaves_their_new_columns_blank(self):
+        ledger = self.state / "ledger.jsonl"
+        before = ledger.read_bytes()
+
         self.run_ledger("write", "--at", "2026-08-15")
 
+        after = ledger.read_bytes()
+        self.assertTrue(after.startswith(before))
+        self.assertGreater(len(after), len(before))
         table = self.run_ledger("write", "--show").splitlines()
         (old,) = [line for line in table if line.startswith("| 2026-08-01 ")]
         self.assertTrue(old.endswith("| - | - | - | - | - |"), old)
