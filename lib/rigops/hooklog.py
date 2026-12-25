@@ -33,7 +33,7 @@ def moment(stamp):
     return parsed if parsed.tzinfo else None
 
 
-def _rows(path: Path):
+def rows(path: Path):
     """Yield each line's row, or None for a line that is not a JSON object."""
     try:
         handle = path.open("rb")
@@ -62,7 +62,7 @@ def outcome(row) -> str | None:
 def denied_calls(log_dir, since, until):
     """Yield (instant, row) for each tool call a guard refused in the window."""
     for path in log_files(log_dir):
-        for row in _rows(path):
+        for row in rows(path):
             when = moment(row.get("ts")) if row else None
             if when is None or not since <= when < until or outcome(row) != "denials":
                 continue
@@ -74,7 +74,7 @@ def report(log_dir, since, until) -> dict:
     guards: dict = {}
     seen = skipped = 0
     for path in log_files(log_dir):
-        for row in _rows(path):
+        for row in rows(path):
             when = moment(row.get("ts")) if row else None
             name = row.get("branch") if row else None
             if when is None or not isinstance(name, str) or not name:
