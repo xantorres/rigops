@@ -55,7 +55,7 @@ EIT = input + 1.25 * cache_creation + 0.1 * cache_read
 | `launches p90` | 90th percentile of subagent launches per tree, over trees that launched at least one. |
 | `compact/1k calls` | Compactions per 1,000 main-thread tool calls, counted from the `compaction` rebuild class. |
 | `reread %` | Share of subagent launches that read files whose parent session read one of the same files again after the launch ended. `subagent_reread_pct_by_agent` in `ledger.jsonl` splits it by subagent type. File paths are compared in memory and never written to a row. |
-| `list USD` | The window's tokens priced at `ledger.list_prices` ([CONFIG.md](CONFIG.md#ledgerlist_prices)); `-` while the key is empty. `list_usd_unpriced_eit_pct` in `ledger.jsonl` is the EIT share of models with no rate. |
+| `list USD` | The window's tokens priced at `ledger.list_prices` ([CONFIG.md](CONFIG.md#ledgerlist_prices)); `-` while the key is unset. `list_usd_unpriced_eit_pct` in `ledger.jsonl` is the EIT share of models with no rate. |
 | `<name> turn-1 p10` | One column per `ledger.watch_projects` entry: turn-1 p10 restricted to sessions whose transcript path (relative to `transcripts_dir`) contains that entry's configured substring. |
 
 Any column can be `-` (no data yet - e.g. `sessions` and everything downstream of `watch_projects` on early rows, before per-session/per-project tracking had data to compute from).

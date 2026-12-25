@@ -122,7 +122,7 @@ No code change since 1.0.0rc2.
 - `doctor` exits `1` for a read-only agent that grants Bash with no `bash_reason:` line.
 - New key, inert by default: `doctor.pointers.exclude_sources` (`[]`).
 - New key, inert by default: `reaper.archive` (`false`). With it off, `reaper.grace_days` means what it did.
-- New key, inert by default: `ledger.list_prices` (`{}`). With it empty, the `list_usd` ledger column stays empty.
+- New key, unset by default: `ledger.list_prices`. Without it, the `list_usd` ledger column stays empty.
 
 ## [1.0.0rc1] - 2026-11-27
 
