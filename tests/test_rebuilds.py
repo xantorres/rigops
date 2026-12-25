@@ -171,6 +171,11 @@ class CompactionCountTests(unittest.TestCase):
 
         self.assertEqual(self._count([prompt, "not json"]), 0)
 
+    def test_a_boundary_without_a_time_zone_is_skipped(self):
+        naive = {**COMPACT, "timestamp": "2026-08-10T10:00:00"}
+
+        self.assertEqual(self._count([naive, boundary(1)], BASE - dt.timedelta(days=1)), 1)
+
     def test_build_row_counts_boundaries_per_thousand_tool_calls(self):
         write(self.root, [tool_turn("m1", 0, 50_000, 0), boundary(1),
                           tool_turn("m2", 2, 1_000, 45_000)])

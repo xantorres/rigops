@@ -174,11 +174,10 @@ def compactions_in_file(path: str, since, until, lines: list[str]) -> int:
         try:
             obj = json.loads(line)
             ts = transcripts.parse_ts(obj.get("timestamp") or "")
-        except (ValueError, AttributeError):
+            inside = (since is None or ts >= since) and (until is None or ts < until)
+        except (ValueError, AttributeError, TypeError):
             continue
-        if f"{obj.get('type')}:{obj.get('subtype')}" != COMPACT:
-            continue
-        if (since is None or ts >= since) and (until is None or ts < until):
+        if inside and f"{obj.get('type')}:{obj.get('subtype')}" == COMPACT:
             count += 1
     return count
 
