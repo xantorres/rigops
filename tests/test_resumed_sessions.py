@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rigops import corpus, rebuilds, transcripts
+from rigops import corpus, rebuilds, starts, transcripts
 
 SINCE = dt.datetime(2026, 8, 1, tzinfo=dt.timezone.utc)
 UNTIL = dt.datetime(2026, 8, 8, tzinfo=dt.timezone.utc)
@@ -82,6 +82,9 @@ class ResumedSessionTests(unittest.TestCase):
         collected = transcripts.collect_friction(SINCE, UNTIL, self.root, ("alice",))
 
         self.assertEqual((scanned.friction, collected), (expected, expected))
+
+    def test_a_copied_tool_use_counts_once(self):
+        self.assertEqual(starts.count_calls(SINCE, UNTIL, self.root), {"Bash": 3})
 
     def test_the_same_message_id_under_another_request_is_another_call(self):
         self._write("c.jsonl", [_call("m1", "r9", 4)])
