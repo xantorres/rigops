@@ -30,12 +30,23 @@ def _boundary(uuid: str, minute: int) -> dict:
             "timestamp": f"2026-08-02T10:{minute:02d}:00Z"}
 
 
+def _said(uuid: str, minute: int, *items: dict) -> dict:
+    return {"type": "user", "uuid": uuid, "timestamp": f"2026-08-02T10:{minute:02d}:30Z",
+            "message": {"role": "user", "content": list(items)}}
+
+
+CORRECTION = {"type": "text", "text": "no, that is wrong"}
+DENIAL = {"type": "tool_result", "tool_use_id": "t-m1", "is_error": True,
+          "content": "Permission to use Bash has been denied."}
+
+
 class ResumedSessionTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        history = [_call("m1", "r1", 0), _boundary("u1", 1), _call("m2", "r2", 2)]
+        history = [_said("p1", 0, CORRECTION), _call("m1", "r1", 0), _said("p2", 0, DENIAL),
+                   _boundary("u1", 1), _call("m2", "r2", 2)]
         self._write("a.jsonl", history)
         self._write("b.jsonl", [*history, _call("m3", "r3", 3, session="s2")])
 
@@ -62,6 +73,15 @@ class ResumedSessionTests(unittest.TestCase):
         self.assertEqual((len(scanned.rebuilds), len(found)), (2, 2))
         spent = sum(transcripts.eit(t) for t in scanned.turns)
         self.assertEqual((scanned.rebuild_eit, total), (spent, spent))
+
+    def test_a_copied_user_row_counts_once(self):
+        expected = {"prompts": 1, "corrections": 1, "tool_errors": 1, "denials": 1,
+                    "denials_headless": 1}
+
+        scanned = corpus.scan(self.root, SINCE, UNTIL, headless_projects=("alice",))
+        collected = transcripts.collect_friction(SINCE, UNTIL, self.root, ("alice",))
+
+        self.assertEqual((scanned.friction, collected), (expected, expected))
 
     def test_the_same_message_id_under_another_request_is_another_call(self):
         self._write("c.jsonl", [_call("m1", "r9", 4)])

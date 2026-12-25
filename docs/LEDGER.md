@@ -23,7 +23,7 @@ EIT = input + 1.25 * cache_creation + 0.1 * cache_read
 
 ## Columns
 
-A resumed or forked session copies earlier calls into its own transcript. Turns, rebuilds and compactions count each call (`message.id` plus `requestId`) or boundary once; prompts and tool errors are counted per transcript line.
+A resumed or forked session copies earlier calls into its own transcript. The ledger counts each once: a call by `message.id` plus `requestId`, a compaction boundary or user row by `uuid`.
 
 | Column | Meaning |
 |---|---|

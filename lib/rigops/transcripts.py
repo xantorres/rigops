@@ -303,7 +303,7 @@ def new_friction() -> dict:
 
 
 def friction_in_file(path, root, since, until, lines, acc, headless_projects=(),
-                     detector=BUILTIN) -> None:
+                     detector=BUILTIN, claimed=None) -> None:
     """Add one transcript's friction counts to ``acc``; subagent transcripts are excluded
     since subagent tool errors are not user friction.
     """
@@ -321,7 +321,7 @@ def friction_in_file(path, root, since, until, lines, acc, headless_projects=(),
             obj = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(obj, dict) or obj.get("type") != "user":
+        if not calls.own_user_row(obj, claimed):
             continue
         ts_raw = obj.get("timestamp")
         if not isinstance(ts_raw, str) or not ts_raw:
@@ -379,11 +379,11 @@ def collect_friction(since, until, transcripts_dir=None, headless_projects=(),
     """
     root = _resolve_dir(transcripts_dir)
     headless = tuple(headless_projects)
-    acc = new_friction()
+    acc, claimed = new_friction(), set()
     for path in find_transcripts(root):
         lines = read_lines(path)
         if lines is not None:
-            friction_in_file(path, root, since, until, lines, acc, headless, detector)
+            friction_in_file(path, root, since, until, lines, acc, headless, detector, claimed)
     return acc
 
 

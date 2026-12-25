@@ -29,13 +29,14 @@ def scan(root, since, until, headless_projects=(), detector=BUILTIN) -> Corpus:
     counts = {"seen": 0, "parsed": 0}
     rebuild_calls: set = set()
     boundaries: set = set()
+    user_rows: set = set()
     for path in transcripts.find_transcripts(root):
         lines = transcripts.read_lines(path)
         if lines is None:
             continue
         out.turns.extend(transcripts.turns_in_file(path, root, None, until, lines, counts))
         transcripts.friction_in_file(
-            path, root, since, until, lines, out.friction, headless_projects, detector)
+            path, root, since, until, lines, out.friction, headless_projects, detector, user_rows)
         start = starts.start_in_window(path, root, since, until, lines=lines)
         if start is not None:
             out.starts.append(start)
