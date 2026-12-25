@@ -163,7 +163,26 @@ def ledger_fields(found: list, total_eit: float) -> dict:
     return fields
 
 
-def compaction_rate(found: list, tool_calls: int) -> dict:
-    compactions = sum(1 for h in found if h["class"] == "compaction")
+def compactions_in_file(path: str, since, until, lines: list[str]) -> int:
+    """Compaction boundaries of one main-session transcript inside [since, until)."""
+    if "/subagents/" in path:
+        return 0
+    count = 0
+    for line in lines:
+        if '"compact_boundary"' not in line:
+            continue
+        try:
+            obj = json.loads(line)
+            ts = transcripts.parse_ts(obj.get("timestamp") or "")
+        except (ValueError, AttributeError):
+            continue
+        if f"{obj.get('type')}:{obj.get('subtype')}" != COMPACT:
+            continue
+        if (since is None or ts >= since) and (until is None or ts < until):
+            count += 1
+    return count
+
+
+def compaction_rate(compactions: int, tool_calls: int) -> dict:
     rate = round(compactions / tool_calls * 1000, 1) if tool_calls else None
     return {"compactions_per_1k_calls": rate}

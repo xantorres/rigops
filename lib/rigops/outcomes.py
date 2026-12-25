@@ -23,7 +23,7 @@ def outcome_fields(scanned, win: list[dict], win_main: list[dict], cfg) -> dict:
     tool_calls = sum(len(turn["tools"]) for turn in win_main)
     prices = rigops_config.get(cfg, "ledger.list_prices", {}) or {}
     return {
-        **rebuilds.compaction_rate(scanned.rebuilds, tool_calls),
+        **rebuilds.compaction_rate(scanned.compactions, tool_calls),
         **trees.tree_fields(win),
         **trees.reread_fields(win, scanned.reads),
         **cost.list_price_fields(win, prices),
