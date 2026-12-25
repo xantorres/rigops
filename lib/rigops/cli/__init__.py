@@ -14,6 +14,7 @@ COMMANDS: dict[str, str] = {
     "doctor": "Health watchdog for the job fleet.",
     "eit": "EIT usage report for session transcripts.",
     "eval": "Run versioned eval cases and diff two runs.",
+    "hooks": "Per-guard counts from the hook decision log.",
     "janitor": "Declarative hygiene for rigops-managed state.",
     "jobs": "Schedule, remove or check the launchd jobs.",
     "ledger": "Write a ledger row, note an intervention, or diff two rows.",
@@ -22,7 +23,7 @@ COMMANDS: dict[str, str] = {
     "tax": "Fixed context tax: always-loaded config bytes.",
     "version": "Print the installed version.",
 }
-EXPERIMENTAL = frozenset({"authprobe", "backlog", "eit", "eval", "mine"})
+EXPERIMENTAL = frozenset({"authprobe", "backlog", "eit", "eval", "hooks", "mine"})
 _DIRECT = frozenset({"hook"})
 
 

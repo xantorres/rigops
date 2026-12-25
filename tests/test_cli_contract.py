@@ -339,8 +339,9 @@ class CliContractTests(unittest.TestCase):
     def test_stable_commands_without_a_config_file_never_traceback(self):
         forms = [
             ("authprobe",), ("backlog", "lint"), ("config", "check"),
-            ("doctor", "--supervisor", "none"), ("eit",), ("eval", "list"), ("janitor",),
-            ("ledger", "diff"), ("ledger", "write", "--dry-run"), ("ledger", "note", "a note"),
+            ("doctor", "--supervisor", "none"), ("eit",), ("eval", "list"), ("hooks",),
+            ("janitor",), ("ledger", "diff"), ("ledger", "write", "--dry-run"),
+            ("ledger", "note", "a note"),
             ("mine", "--dry-run"), ("reap",), ("tax",), ("version",), ("hook", "session-start"),
         ]
         for cmd, *args in forms:

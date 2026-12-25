@@ -9,10 +9,10 @@ import rigops
 from tests.support import cli_argv
 
 VISIBLE = [
-    "authprobe", "backlog", "config", "doctor", "eit", "eval", "janitor",
+    "authprobe", "backlog", "config", "doctor", "eit", "eval", "hooks", "janitor",
     "jobs", "ledger", "mine", "reap", "tax", "version",
 ]
-EXPERIMENTAL = {"authprobe", "backlog", "eit", "eval", "mine"}
+EXPERIMENTAL = {"authprobe", "backlog", "eit", "eval", "hooks", "mine"}
 SUBCOMMAND = {"backlog": "lint", "config": "get", "eval": "run", "ledger": "write"}
 
 

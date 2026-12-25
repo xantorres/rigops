@@ -35,7 +35,7 @@ So: launchd is exercised on macOS only, and only against the runner's own throwa
 
 ## Experimental commands
 
-These five commands carry no compatibility promise; the CLI help line says the same.
+These six commands carry no compatibility promise; the CLI help line says the same.
 
 | Command | Status |
 |---|---|
@@ -43,6 +43,7 @@ These five commands carry no compatibility promise; the CLI help line says the s
 | `backlog` | No compatibility promise; may change or leave in any release. |
 | `eit` | No compatibility promise; may change or leave in any release. |
 | `eval` | No compatibility promise; may change or leave in any release. |
+| `hooks` | No compatibility promise; may change or leave in any release. |
 | `mine` | No compatibility promise; may change or leave in any release. |
 
 ## Not covered by CI

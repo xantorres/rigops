@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Experimental: `ledger write` records how concentrated spend is (`tree_top10_eit_pct`, `tree_launches_p90`), compactions per 1,000 main-thread tool calls (`compactions_per_1k_calls`), the share of subagent launches whose files the parent session read again (`subagent_reread_pct`) and, with `ledger.list_prices` set, the window at list price (`list_usd`). `docs/LEDGER.md` defines each column.
+- Experimental: `rigops hooks` counts what each hook guard did in a window (fires, denials, blocks, rewrites and its share of all denials), read from the hook decision log `hooks.jsonl` and its dated rotations. It writes nothing and prints counts, guard names and dates only.
 
 ## [1.0.0rc10] - 2026-12-22
 

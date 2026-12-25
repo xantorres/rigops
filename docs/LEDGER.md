@@ -110,6 +110,17 @@ Every group, and the window as a whole, also reports `cost`: input-equivalent to
 
 Each ledger row records `rebuild_eit_pct` (all rebuild turns' share of main-thread EIT) and `rebuild_<class>_eit_pct` per class, and a built-in doctor lever watches the total.
 
+### `rigops hooks`
+
+What each hook guard did in a window, read from the hook decision log. It writes nothing and prints counts, guard names and dates, never a row's other fields.
+
+- `--since` - ISO date/time, `today`, or `-Nd` (default `-30d`).
+- `--until` - ISO date/time (default: now).
+- `--json`.
+- `--log-dir PATH` - directory holding `hooks.jsonl` and its dated rotations `hooks.jsonl.YYYY-MM-DD` (default `${XDG_STATE_HOME:-~/.local/state}/rigops`, also when `RIGOPS_STATE_DIR` points elsewhere).
+
+rigops does not write this log. Your hook dispatcher appends one JSON object per hook run: `ts` (ISO, with a time zone), `event`, `branch` (the guard that answered) and, when the guard decided something, `decision`. Per guard the report counts `fires` (rows naming it), `denials` (`deny` or `block` on `PreToolUse`, a refused tool call), `blocks` (the same decisions on any other event, such as `Stop`), `rewrites` (`rewrite`) and its share of all denials. A line that is not a JSON object, or has no readable `ts` or guard name, is counted as skipped.
+
 ### `rigops tax` / `rigops tax --history` / `rigops tax --starts` / `rigops tax --dead` / `rigops tax --groups`
 
 - `rigops tax` - current `fixed_tax` file-by-file breakdown and total (or a "not configured" / "no matching files" message if empty).

@@ -20,6 +20,7 @@ FORMS = [
     ("eit", "--json"),
     ("eit", "--rebuilds", "--json"),
     ("eval", "list", "--json"),
+    ("hooks", "--json"),
     ("janitor", "--json"),
     ("ledger", "write", "--dry-run", "--json"),
     ("ledger", "write", "--show", "--json"),
