@@ -325,6 +325,14 @@ class HooksCommandTests(_LogDir):
             self.assertEqual(code, 2, flag)
             self.assertIn(str(missing), err.getvalue())
 
+    def test_a_missing_transcripts_directory_is_ignored_when_nothing_reads_it(self):
+        self.sample()
+
+        code, out = self.run_cmd(*WINDOW, "--transcripts-dir", str(self.dir.parent / "nowhere"))
+
+        self.assertEqual(code, 0)
+        self.assertIn("path_guard", out)
+
     def test_an_unreadable_since_exits_2(self):
         err = io.StringIO()
 
