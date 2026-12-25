@@ -23,7 +23,7 @@ EIT = input + 1.25 * cache_creation + 0.1 * cache_read
 
 ## Columns
 
-A resumed or forked session copies earlier calls into its own transcript. The ledger counts each once: a call by `message.id` plus `requestId`, a compaction boundary or user row by `uuid`, a tool call by its block id.
+A resumed or forked session copies earlier calls into its own transcript. The ledger counts each once: a call by `message.id` plus `requestId`, a compaction boundary or user row by `uuid`. Tool columns are read from those turns; only `rigops tax` counts a tool call by its block id. Known limit: if a fork rewrites the session id, the copied early turns belong to the file that sorts first, so the other file's session starts at its first own call.
 
 | Column | Meaning |
 |---|---|
