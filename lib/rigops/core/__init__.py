@@ -81,6 +81,10 @@ def unparsed_text(lost, seen) -> str:
     return _ledger_row.unparsed_text(lost, seen)
 
 
+def comparable(metric: str, old: dict, new: dict) -> bool:
+    return _ledger_row.comparable(metric, old, new)
+
+
 def local_state_path(name: str) -> Path:
     """XDG state path for `name`, outside `~/.claude` even when RIGOPS_STATE_DIR
     points inside it: the doctor's gate record and the hook's nudge state need state

@@ -358,16 +358,11 @@ def render_markdown(rows: list[dict], watch_projects: dict) -> str:
 def summary_line(row: dict, prev: dict | None, base: dict | None, watch_projects: dict) -> str:
     parts = [f"ledger {row['date']}" + (f" [{row['label']}]" if row.get("label") else "") + ":"]
     e = row.get("eit_per_turn")
-    deltas = []
-    def against(other: dict) -> str:
-        if not ledger_row.comparable("eit_per_turn", other, row):
-            return f"vs {other['date']} not comparable"
-        return f"vs {other['date']} {pct_delta(e, other.get('eit_per_turn'))}"
-
-    if prev and prev.get("date") != row["date"]:
-        deltas.append(against(prev))
-    if base and base is not prev:
-        deltas.append(against(base))
+    others = [prev if prev and prev.get("date") != row["date"] else None,
+              base if base is not prev else None]
+    deltas = [f"vs {o['date']} " + (pct_delta(e, o.get("eit_per_turn"))
+                                    if ledger_row.comparable("eit_per_turn", o, row)
+                                    else "not comparable") for o in others if o]
     delta_suffix = f" ({', '.join(deltas)})" if deltas else ""
     parts.append(f"EIT/turn {format_cell('eit_per_turn', e)}" + delta_suffix)
     parts.append(f"| ctx p50 {format_cell('ctx_p50', row.get('ctx_p50'))}")

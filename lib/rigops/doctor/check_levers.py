@@ -29,7 +29,7 @@ import json
 import statistics
 from datetime import date, timedelta
 
-from rigops import core, ledger_row
+from rigops import core
 
 AREA = "metrics"
 CHECK = "levers"
@@ -206,7 +206,7 @@ def _judge_lever(lever, rule, series, accepted, ledger) -> list:
         if anchor:
             earlier = [r for r in earlier if r["date"] >= anchor[-1]]
     history = [r for r in earlier
-               if _number(r.get(lever)) and ledger_row.comparable(lever, r, latest)]
+               if _number(r.get(lever)) and core.comparable(lever, r, latest)]
     history = history[-BASELINE_ROWS:]
     if len(history) < MIN_BASELINE_ROWS:
         return found
