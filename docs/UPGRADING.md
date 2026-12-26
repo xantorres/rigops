@@ -48,7 +48,7 @@ A gate that fails only on exit `1` misses the `2` cases. Treat any non-zero code
 - `install.sh --statusline`. The statusline is an example under `patterns/statusline/` that you copy and wire yourself.
 - `rigops mine --registry`, its memory dedupe and its realm labels.
 - The built-in `rtk` and `caveman` ledger sources. A `sources.custom` entry records either one; [CONFIG.md](CONFIG.md) has the example.
-- The environment variables `RIGOPS_ROOTS`, `RIGOPS_RETRIEVAL_LOG`, `RIGOPS_PROBES` and `RIGOPS_INSTALL_LABEL_PREFIX`. They are no longer read.
+- The environment variables `RIGOPS_ROOTS`, `RIGOPS_RETRIEVAL_LOG` and `RIGOPS_INSTALL_LABEL_PREFIX`. They are no longer read. `RIGOPS_PROBES` is read only by the internal `python -m rigops.probes`.
 
 ## Config
 
@@ -58,13 +58,18 @@ A gate that fails only on exit `1` misses the `2` cases. Treat any non-zero code
 - `pointers.memory_roots` and `reaper.ignored_untracked_dirs` lost their author-specific default entries. Add yours back if you relied on them.
 - The correction and denial counts no longer handle Spanish or two author-specific denial phrases. `ledger.extra_correction_patterns`, `ledger.correction_exclude_patterns` and `ledger.extra_denial_patterns` add your own rules.
 - New keys keep the old behaviour until you set them: `reaper.precious` defaults to the list reap already used.
+- `reaper.ignored_untracked_prefixes` defaults to `[]`; it was `["coverage"]`. Set it back if an untracked `coverage*` path should count as build output.
+- A `janitor` rule with a field its action does not have, or with a negative `keep` or `older_than_days`, is a config error. It stops the commands that read the config with exit `2`, and `rigops config check` names the rule.
+- `rigops reap` signals no process to remove a worktree. A tree with a live process is kept until the process ends.
 
 ## State
 
 - The state directory is created `0700`, and a wider one is tightened on first use. Keep it on a local disk: locking needs `flock`.
-- Every JSONL row and JSON state file carries an integer `version`. The guard files (`heal-stamps.json`, `holds.json`, `kicked.json`, `notified.json`) moved to `{"version": 1, "entries": {...}}`. The old shapes still read, but 0.11 and older can't read the new ones, so don't point an older rigops at a state directory a newer one has written. Guard state that is unreadable, corrupt or written by a newer rigops stops `doctor` with exit `2`, even with `--exit-zero`.
+- Every JSONL row and JSON state file carries an integer `version`. The guard files (`heal-stamps.json`, `holds.json`, `kicked.json`, `notified.json`) moved to `{"version": 1, "entries": {...}}`. The old shapes still read, but 0.11 and older can't read the new ones, so don't point an older rigops at a state directory a newer one has written. A `heal-stamps.json` that is unreadable, corrupt or written by a newer rigops stops `doctor` with exit `2`, even with `--exit-zero`, and so does `holds.json` when `doctor.cause_policy` is `shadow` or `on`. An unreadable `kicked.json` or `notified.json` reads as empty.
 - Ledger rows keep every 0.10 field and gain `version`, `fixed_tax_sha`, `config_sha`, `lines_seen`, `lines_parsed` and `window_empty`. `ledger diff` marks `corrections`, `denials` and `denials_headless` `not comparable` across a 0.10 row and a newer one, because their rules changed.
 - Weeks are built from local calendar days. A row's edges sit on the true local midnight, so a week around a clock change holds 167 or 169 hours. Rows already written are not rewritten.
+- A resumed session's copied calls count once, and a reply the harness writes in place of the model is not a turn. `ledger diff` marks every transcript column `not comparable` between an older row and one that 1.0 wrote. While its transcripts exist, an older row can be rewritten with `ledger write --at <date> --force`.
+- `ledger diff` lists the notes dated on or after the baseline row and before the latest row. A note dated the same day as the latest row shows in the next diff.
 
 ## `--json`
 

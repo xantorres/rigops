@@ -19,17 +19,23 @@ EIT ("effective input tokens") is the cost-weighted token count everything else 
 EIT = input + 1.25 * cache_creation + 0.1 * cache_read
 ```
 
-(`lib/rigops/transcripts.py`, `eit()`). A cache-creation token costs more than a plain input token (writing the cache), a cache-read token costs much less (reading it back) - EIT weights each turn by what it actually cost rather than by raw token count.
+(`lib/rigops/transcripts.py`, `eit()`). A cache-creation token costs more than a plain input token (writing the cache), a cache-read token costs much less (reading it back) - EIT weights each turn by fixed ratios rather than by raw token count. The ratios are the same for every model and do not follow prices, so EIT is an index for comparing weeks, not a bill. The `list USD` column is the one in money.
 
 ## Columns
 
 A resumed or forked session copies earlier calls into its own transcript. The ledger counts each once: a call by `message.id` plus `requestId`, a compaction boundary or user row by `uuid`. Tool columns are read from those turns; only `rigops tax` counts a tool call by its block id. Known limit: if a fork rewrites the session id, the copied early turns belong to the file that sorts first, so the other file's session starts at its first own call.
 
+A reply the harness writes in place of the model, one whose `model` is `<synthetic>`, is not a turn and counts in no column.
+
+Each row's `metric_defs` records the definitions it was counted under: `corrections` for that column, and `counting` for what counts as a turn. `ledger diff` marks a column `not comparable` across two rows whose definitions differ. A change of `counting` does that for every column read from transcripts, so only a column that does not come from transcripts, such as `fixed tax`, keeps a delta.
+
+A column marked experimental can change or go in any minor release, as [CONTRACT.md](CONTRACT.md) says.
+
 | Column | Meaning |
 |---|---|
 | `date` | Row's date (`YYYY-MM-DD`). |
 | `label` | Optional free-text tag (`--label`). |
-| `version` | Row shape and metric-definition version (currently `1`). A row without it reads as `0`, the 0.10 shape. |
+| `version` | Row shape version (currently `1`). A row without it reads as `0`, the 0.10 shape. A metric's definition is tracked apart, in `metric_defs`. |
 | `fixed_tax_sha` | First 16 hex characters of a sha256 over the always-loaded files (home-relative path plus content hash, sorted). Hash only; no path or content is stored. `null` when no file is counted. |
 | `config_sha` | Same form over the config sections the ledger reads: `ledger`, `fixed_tax`, `sources`, `transcripts_dir`. |
 | `turns` | Assistant turns in the 7-day window. |
@@ -37,13 +43,13 @@ A resumed or forked session copies earlier calls into its own transcript. The le
 | `EIT/turn 7d` | Total window EIT divided by window turns. |
 | `EIT/turn 30d` | Same ratio over a trailing 30-day window - a smoother trend line than the noisier 7-day figure. |
 | `out/turn` | Output tokens divided by turns. Counts thinking and tool-call arguments as well as text, so it moves with effort level and batching. |
-| `text/prompt` | Visible main-thread text characters divided by human prompts. The prose-verbosity lever. |
+| `text/prompt` | Experimental. Visible main-thread text characters divided by human prompts. The prose-verbosity lever. |
 | `ctx p50` | Median context size (`input + cache_creation + cache_read`) across window turns. |
 | `>300k EIT %` | Share of window EIT that came from turns whose context exceeded 300k tokens. |
 | `cache %` | `cache_read` divided by total context, window-wide - prompt-cache reuse rate. |
 | `turn-1 p10` | 10th-percentile context size of each session's *first* turn, this window. The floor a bare harness plus a small first prompt costs. |
 | `turn-1 p50` | Median of the same - a typical session start. |
-| `desktop turn-1 p50`, `cli turn-1 p50`, `headless turn-1 p50` | The same median for the sessions started on one surface, read from the entrypoint tag the harness writes in the transcript. A session whose first turn carried no context is left out, since it would pull the median toward zero. `turn1_sessions_by_surface` in `ledger.jsonl` is how many sessions each median covers. |
+| `desktop turn-1 p50`, `cli turn-1 p50`, `headless turn-1 p50` | Experimental. The same median for the sessions started on one surface, read from the entrypoint tag the harness writes in the transcript. A session whose first turn carried no context is left out, since it would pull the median toward zero. `turn1_sessions_by_surface` in `ledger.jsonl` is how many sessions each median covers. |
 | `Agent/100` | `Agent` tool calls per 100 main-thread turns (subagent transcripts excluded from both sides of the ratio). Delegation rate. |
 | `cheap-model EIT %` | Share of window EIT attributed to `sonnet`/`haiku`-family models, over all window turns - moves with the main session's model choice. |
 | `subagent cheap %` | Same share, restricted to turns whose transcript path contains `/subagents/` - the routing lever, isolated from the main session's model. |
@@ -51,14 +57,14 @@ A resumed or forked session copies earlier calls into its own transcript. The le
 | `main_default_model_pct` (`ledger.jsonl` only) | Share of main-thread EIT on the model family that `settings.json` beside `transcripts_dir` names as `model` at write time, recorded in `default_model`. Empty when settings name no single model (unset, `default`, or a `*plan` alias). |
 | `denials` | Permission-denial tool-result rows across the window's user turns: the built-in denial set plus `ledger.extra_denial_patterns` ([CONFIG.md](CONFIG.md#ledger-correction-and-denial-patterns)). |
 | `denials hl` | Same, restricted to transcript paths matching a `friction.headless_projects` substring - see [CONFIG.md](CONFIG.md#friction). |
-| `corrections` | User text turns where one of the first three non-blank lines reads as a correction (at most one counted per turn), by the same detector `rigops mine` uses; rows record `metric_defs: {"corrections": 2}` and `ledger diff` marks the metric not comparable against rows without it (built-in English set, `ledger.extra_correction_patterns`, minus `ledger.correction_exclude_patterns`). |
+| `corrections` | User text turns where one of the first three non-blank lines reads as a correction (at most one counted per turn), by the same detector `rigops mine` uses; rows record `"corrections": 2` in `metric_defs` and `ledger diff` marks the metric not comparable against rows without it (built-in English set, `ledger.extra_correction_patterns`, minus `ledger.correction_exclude_patterns`). |
 | `tier3 sess` | Main-thread sessions with at least one turn at or above the third `context.nudge_tiers` threshold. |
 | `tool err/100` | `is_error` tool-result rows per 100 main-thread turns (subagent transcripts excluded from the denominator). |
-| `top-10 tree EIT %` | Share of window EIT in the ten largest trees. A tree is one session plus the subagents it launched, so a high share means a few long sessions carry the spend. |
-| `launches p90` | 90th percentile of subagent launches per tree, over trees that launched at least one. |
-| `compact/1k calls` | Compactions per 1,000 main-thread tool calls, counted from the compaction boundary records of main-session transcripts. |
-| `reread %` | Share of subagent launches that read files whose parent session read one of the same files again after the launch ended. `subagent_reread_pct_by_agent` in `ledger.jsonl` splits it by subagent type. File paths are compared in memory and never written to a row. |
-| `list USD` | The window's tokens priced at `ledger.list_prices` ([CONFIG.md](CONFIG.md#ledgerlist_prices)); `-` while the key is unset. `list_usd_unpriced_eit_pct` in `ledger.jsonl` is the EIT share of models with no rate. |
+| `top-10 tree EIT %` | Experimental. Share of window EIT in the ten largest trees. A tree is one session plus the subagents it launched, so a high share means a few long sessions carry the spend. |
+| `launches p90` | Experimental. 90th percentile of subagent launches per tree, over trees that launched at least one. |
+| `compact/1k calls` | Experimental. Compactions per 1,000 main-thread tool calls, counted from the compaction boundary records of main-session transcripts. |
+| `reread %` | Experimental. Share of subagent launches that read files whose parent session read one of the same files again after the launch ended. `subagent_reread_pct_by_agent` in `ledger.jsonl` splits it by subagent type. File paths are compared in memory and never written to a row. |
+| `list USD` | Experimental. The window's tokens priced at `ledger.list_prices` ([CONFIG.md](CONFIG.md#ledgerlist_prices)); `-` while the key is unset. `list_usd_unpriced_eit_pct` in `ledger.jsonl` is the EIT share of models with no rate. |
 | `<name> turn-1 p10` | One column per `ledger.watch_projects` entry: turn-1 p10 restricted to sessions whose transcript path (relative to `transcripts_dir`) contains that entry's configured substring. |
 
 Any column can be `-` (no data yet - e.g. `sessions` and everything downstream of `watch_projects` on early rows, before per-session/per-project tracking had data to compute from).
@@ -94,7 +100,7 @@ Appends `{ts, date, text}` to `interventions.jsonl` (`ts` is a UTC, second-preci
 - `--since YYYY-MM-DD` - pick an explicit baseline.
 - `--json`.
 
-Needs at least 2 ledger rows total; with fewer it prints "not enough ledger rows to diff yet (need at least 2)" and exits `0`. Baseline selection: without `--since`, the baseline is the second-to-last row (the previous run). With `--since`, the baseline is the latest row on or before that date - an error if no row qualifies, and an error if the selected baseline turns out to be the same row as the latest one (a baseline can't be its own comparison point). When a metric's definition changed between the two rows' versions (`corrections`, `denials` and `denials_headless` from version 1), its delta prints `not comparable` and `--json` sets `comparable` to `false` with `delta` and `pct` null. When either row holds fewer than 20 turns, or is marked `window_empty`, the diff prints `insufficient data` in place of every percentage change and `--json` sets `insufficient_data` to `true` and every delta's `pct` to null; the exit code stays `0`. After the table it prints `always-loaded files:` and `measurement config:`, each `changed`, `unchanged` or `unknown` (a row lacks the hash); `--json` returns them under `fingerprints`. The diff prints every numeric column's old/new/delta/percent, plus every intervention noted strictly after the baseline date and on or before the latest date. Commits in the repos listed under `ledger.derive_interventions` ([CONFIG.md](CONFIG.md)) that touch always-loaded config in the same window print in date order among the notes, tagged `[derived <repo>@<sha>]`; `--json` returns them under `derived`, with the files each commit touched.
+Needs at least 2 ledger rows total; with fewer it prints "not enough ledger rows to diff yet (need at least 2)" and exits `0`. Baseline selection: without `--since`, the baseline is the second-to-last row (the previous run). With `--since`, the baseline is the latest row on or before that date - an error if no row qualifies, and an error if the selected baseline turns out to be the same row as the latest one (a baseline can't be its own comparison point). When a metric's definition changed between the two rows' versions (`corrections`, `denials` and `denials_headless` from version 1), or between their `metric_defs`, its delta prints `not comparable` and `--json` sets `comparable` to `false` with `delta` and `pct` null. When either row holds fewer than 20 turns, or is marked `window_empty`, the diff prints `insufficient data` in place of every percentage change and `--json` sets `insufficient_data` to `true` and every delta's `pct` to null; the exit code stays `0`. After the table it prints `always-loaded files:` and `measurement config:`, each `changed`, `unchanged` or `unknown` (a row lacks the hash); `--json` returns them under `fingerprints`. The diff prints every numeric column's old/new/delta/percent, plus every intervention noted on or after the baseline date and before the latest date. A note dated the same day as the latest row shows in the next diff, since that row measured the days before it. Commits in the repos listed under `ledger.derive_interventions` ([CONFIG.md](CONFIG.md)) that touch always-loaded config in the same window print in date order among the notes, tagged `[derived <repo>@<sha>]`; `--json` returns them under `derived`, with the files each commit touched.
 
 ### `rigops eit`
 
@@ -109,7 +115,7 @@ Ad hoc usage report, independent of the ledger (no row is written).
 - `--by agent` splits turns by subagent type (main sessions as `main`), reading each subagent transcript's `.meta.json`, and adds per-group `eit_by_model`; `--subagents` keeps subagent turns only, and the report's `cheap_eit_pct` then equals the ledger's `subagent_cheap_eit_pct`.
 - `--rebuilds` - cache rebuilds instead of the usage report: main-thread turns where at least 10k tokens of the previous turn's context (input, cache creation and cache read) came back uncached and under half of it was read. Each is classed `compaction` (a compact boundary sat between the turns), `quick` (within 5 minutes of the previous turn, so the short cache lifetime should still hold: a prefix change such as a model, tool-list or system-prompt switch), `idle` (more than an hour later, past the long lifetime) or `other`. Per class: turns, share of main-thread EIT, median gap, how many changed model, harness version or request shape, and the entry types most often found between the two turns. `--top N` lists the costliest rebuilds.
 
-Every group, and the window as a whole, also reports `cost`: input-equivalent tokens at list-price ratios, with cache reads at 0.1x, cache writes at 1.25x (5-minute lifetime) or 2x (1-hour lifetime) and output at 5x, split by usage class (`read`, `write`, `out`, `in`). EIT itself is unchanged.
+Every group, and the window as a whole, also reports `cost`: input-equivalent tokens at list-price ratios, with cache reads at 0.1x, cache writes at 1.25x (5-minute lifetime) or 2x (1-hour lifetime) and output at 5x, split by usage class (`read`, `write`, `out`, `in`). It is still tokens, not money. EIT itself is unchanged.
 
 Each ledger row records `rebuild_eit_pct` (all rebuild turns' share of main-thread EIT) and `rebuild_<class>_eit_pct` per class, and a built-in doctor lever watches the total.
 

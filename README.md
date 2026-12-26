@@ -1,6 +1,6 @@
 # rigops
 
-rigops tells you whether the changes you make to your Claude Code rig work. The rig is everything around the agent: instructions, hooks, scheduled jobs, tools and state. You change it all the time, with a leaner `CLAUDE.md`, a new hook or a stricter permission rule. rigops writes one ledger row a week from Claude Code's session transcripts, records what you changed, and shows how the numbers moved between weeks.
+rigops shows you how your numbers move when you change your Claude Code rig. The rig is everything around the agent: instructions, hooks, scheduled jobs, tools and state. You change it all the time, with a leaner `CLAUDE.md`, a new hook or a stricter permission rule. rigops writes one ledger row a week from Claude Code's session transcripts, records what you changed, and shows how the numbers moved between weeks. It puts your notes next to the movement and does not prove which change caused it.
 
 Around that loop it measures the always-loaded config every turn pays for, checks that your scheduled jobs ran, cleans up merged worktrees and old files, and gates prompt or model changes on an eval suite.
 
@@ -56,7 +56,7 @@ A week later the scheduled job writes the next row, and `rigops ledger diff` sho
 
 ## Glossary
 
-- **EIT** (effective input tokens): `input + 1.25 × cache_creation + 0.1 × cache_read` for each turn. It is the ledger's cost proxy. Weighing cache writes and reads by what they cost lets a cache-heavy week compare fairly with a cache-cold one.
+- **EIT** (effective input tokens): `input + 1.25 × cache_creation + 0.1 × cache_read` for each turn. It is the ledger's cost proxy, a fixed index and not a bill: the weights do not change with the model or with prices. Weighing cache writes and reads this way lets a cache-heavy week compare fairly with a cache-cold one.
 - **Tax** (fixed context tax): the bytes of always-loaded config, such as `CLAUDE.md`, rules and always-on skill text, that every turn loads whether it needs them or not. `rigops tax` breaks it down by file, and the ledger records the total as `fixed_tax_b`.
 - **Lever**: a ledger column you want to hold or move one way, such as `eit_per_turn` or `fixed_tax_b`. `rigops doctor` warns when the newest row moves a lever past its rule (`doctor.levers.rules`), and never fails the run for it.
 - **Nudge**: the line the plugin's `user-prompt-submit` hook prints when a session's context crosses a size tier (`context.nudge_tiers`, by default 250k, 350k and 500k tokens), so you can restart or compact before the session gets expensive.
@@ -74,7 +74,7 @@ Note interventions as you make them: `rigops ledger note "<what you changed>"`.
 
 ## Positioning
 
-`ccusage` tells you what you spent; rigops tells you whether the change you made last week worked.
+`ccusage` tells you what you spent; rigops shows what moved after the change you made last week.
 
 Existing tools focus on spend and point-in-time audits. rigops focuses on week-over-week intervention tracking, config regrowth over time, and launchd/cron automation-fleet health for agent rigs.
 
@@ -88,12 +88,12 @@ rigops is not:
 
 Read this before the loop docs below. Several of these commands change or delete things on disk, or send signals to running processes.
 
-- `rigops doctor --heal` can `SIGTERM`/`SIGKILL` a hung job and its whole process tree. Without `--heal`, `doctor` only reports. Plain `doctor` exits `1` when a job is failing or hung or a check fails, `2` when it cannot run or a config check cannot measure, and `0` otherwise; `--exit-zero` turns `1` into `0` and never hides a `2`.
-- `rigops reap --apply` removes git worktrees. Without `--apply`, `reap` only lists what it would remove.
+- `rigops doctor --heal` can `SIGTERM`/`SIGKILL` a hung job and its whole process tree. Without `--heal`, `doctor` only reports. Plain `doctor` exits `1` when a job is failing or hung or a check fails, `2` when it cannot run or a config check cannot measure, and `0` otherwise; `--exit-zero` turns `1` into `0`. It hides a `2` in one case only, a config that cannot be loaded.
+- `rigops reap --apply` removes git worktrees. Without `--apply`, `reap` only lists what it would remove. Removing a tree signals no process: a tree with a live process is kept. Only the two opt-in sweeps, `reaper.orphan_sweep` and `reaper.dev_server_sweep`, signal anything, and they match under `reaper.roots`, worktrees included.
 - `rigops janitor --apply` deletes files that match your retention rules. Without `--apply`, `janitor` is a dry run.
 - `rigops jobs install --apply` writes and loads launchd jobs, and `rigops jobs uninstall --apply` removes them; without `--apply` both only print a plan. `rigops jobs install --heal` lets the scheduled doctor kill hung jobs, and `rigops jobs install --jobs` picks which jobs to install.
 
-Everything else is read-only, report-only, or plan-only by default, and the destructive paths carry their own caps on top of that: `reaper.max_kills_per_tree` refuses to touch a worktree once too many processes match under it, `janitor.max_delete` bounds how much a single run can remove, and both fail closed rather than guess. `rigops reap --selftest` exercises the kill path against disposable processes it spawns itself, so you can confirm process-group isolation before pointing it at anything real.
+Everything else is read-only, report-only, or plan-only by default, and the destructive paths carry their own caps on top of that: `reaper.max_kills_per_tree` stops the orphan sweep, or the sweep of one dev-server tree, from signalling once too many processes match, `janitor.max_delete` bounds how much a single run can remove, and both fail closed rather than guess. `rigops reap --selftest` exercises the kill path against disposable processes it spawns itself, so you can confirm process-group isolation before pointing it at anything real.
 
 Full writeup: [docs/SAFETY.md](docs/SAFETY.md).
 
@@ -128,9 +128,9 @@ flowchart LR
 
 ### 1. Measure, intervene, diff
 
-`rigops ledger` writes one append-only row a week: cost, latency, cache behavior, intervention count - whatever effectiveness levers matter for the rig. `rigops ledger note` records an intervention next to the week it happened: a prompt change, a new hook, a pruned rule. `rigops ledger diff` then shows week-over-week deltas per column, annotated with the interventions that landed between the two rows, so "did that help" gets an answer instead of a guess.
+`rigops ledger` writes one append-only row a week: cost, latency, cache behavior, intervention count - whatever effectiveness levers matter for the rig. `rigops ledger note` records an intervention next to the week it happened: a prompt change, a new hook, a pruned rule. `rigops ledger diff` then shows week-over-week deltas per column, annotated with the interventions that landed between the two rows, so "did that help" starts from what moved and what you changed. The diff does not prove which change caused a move.
 
-One column worth defining once: EIT (effective input tokens) = input + 1.25 × cache_creation + 0.1 × cache_read. It's the ledger's cost proxy - cache writes and reads aren't free, and weighting them lets a cache-heavy week compare fairly against a cache-cold one.
+One column worth defining once: EIT (effective input tokens) = input + 1.25 × cache_creation + 0.1 × cache_read. It's the ledger's cost proxy, a fixed index and not a bill - cache writes and reads aren't free, and weighting them lets a cache-heavy week compare fairly against a cache-cold one.
 
 ```text
 ledger diff: 2026-08-10 -> 2026-08-17
