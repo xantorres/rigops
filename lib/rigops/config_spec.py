@@ -265,7 +265,7 @@ SPEC: tuple[Key, ...] = (
         "Linked worktrees per repo before it is flagged; 0 disables."),
     _k("reaper.ignored_untracked_dirs", STRINGS, ["node_modules", "dist", ".turbo"],
         "Directory names treated as regenerated output."),
-    _k("reaper.ignored_untracked_prefixes", STRINGS, ["coverage"],
+    _k("reaper.ignored_untracked_prefixes", STRINGS, [],
         "Directory-name prefixes treated as regenerated output."),
     _k("reaper.precious", STRINGS,
         [".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"],

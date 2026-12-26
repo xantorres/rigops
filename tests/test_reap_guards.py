@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import os
 import unittest
 
 from rigops import reap_guards
+from rigops.cli import reap as reap_cli
 from rigops.reap_procs import orphan_daemons
+
+from tests.test_reap import GitFixtureTestCase, _init_repo, _run_git
 
 LIST_CASES = [
     ("list_of_strings", ["a", "b"], None),
@@ -132,6 +138,22 @@ class PreciousPathTests(unittest.TestCase):
         for name, paths, dirs, prefixes, expected in PRECIOUS_CASES:
             with self.subTest(name):
                 self.assertEqual(reap_guards.precious_path(paths, dirs, prefixes), expected)
+
+
+class DefaultConfigTests(GitFixtureTestCase):
+    def verdict_with_untracked(self, name: str) -> str:
+        self.stub_process_observation()
+        repo, tree = self.tmp / "repo", self.tmp / "wt"
+        _init_repo(repo)
+        _run_git(["worktree", "add", "-b", "wt", str(tree)], repo)
+        (tree / name).write_text("print('mine')\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(reap_cli.main(["--repo", str(repo), "--no-fetch", "--json"]), 0)
+        return json.loads(out.getvalue())["repos"][0]["worktrees"][0]["verdict"]
+
+    def test_untracked_file_whose_name_starts_with_coverage_keeps_the_tree(self):
+        self.assertEqual(self.verdict_with_untracked("coverage_report.py"), "skip: dirty")
 
 
 if __name__ == "__main__":

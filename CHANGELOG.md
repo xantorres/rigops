@@ -141,6 +141,7 @@ No code change since 1.0.0rc2.
 - New key, inert by default: `doctor.pointers.exclude_sources` (`[]`).
 - New key, inert by default: `reaper.archive` (`false`). With it off, `reaper.grace_days` means what it did.
 - New key, unset by default: `ledger.list_prices`. Without it, the `list_usd` ledger column stays empty.
+- `reaper.ignored_untracked_prefixes` defaults to `[]`; it was `["coverage"]`.
 
 ## [1.0.0rc1] - 2026-11-27
 
