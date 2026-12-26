@@ -791,7 +791,7 @@ def run(opts: Any) -> int:
                 wt["applied"] = {"removed": False, "detail": "skip: process observation failed"}
                 continue
             # The scan verdict can be an hour old; edits, a checkout or a session
-            # since then must win before anything in the tree is signalled.
+            # since then must win before the tree is removed.
             if opts.apply and verdict_changed(wt, res, tree):
                 continue
             rooted_all = processes_rooted_in(tree, snap, cwds)
@@ -811,14 +811,13 @@ def run(opts: Any) -> int:
                     pids = ",".join(str(b["pid"]) for b in blockers)
                     wt["blockers"] = [b["pid"] for b in blockers]
                     if not opts.json:
-                        owned_note = " (not signalled)" if kr.get("owned") else ""
                         print(f"skip: {Path(wt['path']).name} -- "
                               f"{len(blockers)} live process(es) block removal "
-                              f"(pids: {pids}){owned_note}")
+                              f"(pids: {pids})")
                     log(f"SKIP-LIVE tree={tree} pids={pids}")
                     continue
                 if not opts.dry_run and verdict_changed(wt, res, tree):
-                    continue  # judged again: the kill wait can leave new work behind
+                    continue  # judged again: the process checks above take time
                 if not opts.dry_run and wt.get("ignored_files"):
                     log(f"REAP-IGNORED tree={tree} files={','.join(wt['ignored_files'])}")
                 ok, detail = True, ""

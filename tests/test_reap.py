@@ -410,6 +410,10 @@ class KillPidsTests(EnvIsolatedTestCase):
         self.assertFalse(result["overflow"])
         self.assertEqual([w["pid"] for w in result["would"]], [900001])
 
+    def test_an_empty_set_is_never_over_the_cap(self):
+        result = reap.kill_pids("tree-label", dict(), dict(), apply=True, max_kills=-1, grace_s=5)
+        self.assertFalse(result["overflow"])
+
     def test_overflow_blocks_kill_even_with_apply_true(self):
         pids = {999900 + i: "cwd" for i in range(25)}
         snap = {pid: {"ppid": 1, "pgid": pid, "uid": os.getuid(), "tty": "??",

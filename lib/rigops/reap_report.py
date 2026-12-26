@@ -91,7 +91,8 @@ def render(results: list[dict], apply_mode: bool, cap: int = 0) -> str:
             lines.append(f"  ! {res['worktrees_left']} linked worktrees, over the cap of {cap}")
         for wt in interesting:
             counts[wt["verdict"]] = counts.get(wt["verdict"], 0) + 1
-            if wt["verdict"] in (REAP, ARCHIVE):
+            gone = (wt.get("applied") or {}).get("removed")
+            if wt["verdict"] in (REAP, ARCHIVE) and (gone or not apply_mode):
                 reclaim += wt.get("size", 0)
             name = Path(wt["path"]).name
             branch = wt["branch"] or "(detached)"
@@ -102,7 +103,7 @@ def render(results: list[dict], apply_mode: bool, cap: int = 0) -> str:
             if precious and wt["verdict"] != ARCHIVE:
                 lines.append(f"      kept because of {precious}; "
                              "change the reaper.precious config key to release it")
-            elif wt["verdict"] == REAP and wt.get("ignored_files"):
+            elif wt["verdict"] == REAP and wt.get("ignored_files") and (gone or not apply_mode):
                 lines.append(f"      {'removed' if apply_mode else 'removes'} ignored: "
                              f"{capped(wt['ignored_files'])}")
             if wt.get("archived"):

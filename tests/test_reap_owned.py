@@ -8,7 +8,7 @@ import types
 import unittest
 from pathlib import Path
 
-from rigops import reap
+from rigops import reap, reap_report
 
 from tests.test_reap import GitFixtureTestCase, _init_repo, _run_git
 
@@ -35,7 +35,7 @@ class OwnedRunTests(GitFixtureTestCase):
         reap.removal_blockers = lambda rooted, attempted, kr: orig_blockers(
             rooted, attempted, kr, alive=lambda pid: True)
 
-    def run_with(self, snap, cwds, apply=True, dry_run=False, stale=None):
+    def run_with(self, snap, cwds, apply=True, dry_run=False, stale=None, as_json=True):
         snap = {**snap, os.getpid(): proc(1, tty="ttys000", command="reap")}
         cwds = {**cwds, os.getpid(): "/"}
         for name, value in (("ps_snapshot", snap), ("cwd_map", cwds)):
@@ -55,7 +55,7 @@ class OwnedRunTests(GitFixtureTestCase):
         sessions = self.tmp / "sessions"
         sessions.mkdir(exist_ok=True)
         opts = types.SimpleNamespace(
-            selftest=False, apply=apply, dry_run=dry_run, json=True,
+            selftest=False, apply=apply, dry_run=dry_run, json=as_json,
             repo=[self.repo], roots=[], no_fetch=True, grace_days=14,
             sessions_dir=sessions, deadline_s=60,
             max_kills_per_tree=20, orphan_min_age_s=172800, kill_grace_s=5,
@@ -63,6 +63,8 @@ class OwnedRunTests(GitFixtureTestCase):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             self.assertEqual(reap.run(opts), 0)
+        if not as_json:
+            return buf.getvalue()
         return calls, json.loads(buf.getvalue())
 
     def reap_log(self) -> str:
@@ -157,3 +159,37 @@ class OwnedRunTests(GitFixtureTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TextRunTests(OwnedRunTests):
+    def test_a_blocked_tree_is_reported_without_a_claim_about_signals(self):
+        snap = dict([(900001, proc(1)), (900002, proc(900001))])
+        out = self.run_with(snap, dict([(900001, self.tree)]), as_json=False)
+        self.assertIn("skip: wt -- 2 live process(es) block removal (pids: 900001,900002)\n", out)
+
+
+def report_of(applied, apply_mode=True):
+    tree = dict(verdict=reap_report.REAP, path="/repos/app-wt", branch="done", age_days=9,
+                size=4096, ignored_files=["node_modules/x.js"], applied=applied)
+    result = dict(repo="/repos/app", target="origin/main", note="", worktrees=[tree])
+    return reap_report.render([result], apply_mode=apply_mode)
+
+
+class KeptTreeReportTests(unittest.TestCase):
+    def test_a_tree_that_was_kept_is_not_counted_as_reclaimed(self):
+        text = report_of(dict(removed=False, detail="skip"))
+        self.assertNotIn("reclaimed", text)
+
+    def test_a_tree_that_was_kept_does_not_list_ignored_files_as_removed(self):
+        text = report_of(None)
+        self.assertNotIn("removed ignored", text)
+
+    def test_a_removed_tree_is_counted_with_its_ignored_files(self):
+        text = report_of(dict(removed=True, detail="ok"))
+        self.assertIn("reclaimed: 4.0K", text)
+        self.assertIn("removed ignored: node_modules/", text)
+
+    def test_a_report_only_run_still_shows_what_a_removal_would_free(self):
+        text = report_of(None, apply_mode=False)
+        self.assertIn("reclaimable: 4.0K", text)
+        self.assertIn("removes ignored: node_modules/", text)

@@ -273,7 +273,7 @@ def kill_pids(label: str, pids: dict[int, str], snap: dict[int, dict], apply: bo
     would = [{"pid": pid, "comm": comm(pid), "match": tag, "tree": label}
              for pid, tag in sorted(pids.items())]
     result = {"would": would, "killed": 0, "kill_failed": 0, "overflow": False, "failed_pids": []}
-    if len(pids) > max_kills:
+    if len(pids) > max(max_kills, 0):
         log(f"FAIL kill-overflow {label} count={len(pids)}")
         result["overflow"] = True
         return result
