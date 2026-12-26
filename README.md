@@ -128,7 +128,7 @@ flowchart LR
 
 ### 1. Measure, intervene, diff
 
-`rigops ledger` writes one append-only row a week: cost, latency, cache behavior, intervention count - whatever effectiveness levers matter for the rig. `rigops ledger note` records an intervention next to the week it happened: a prompt change, a new hook, a pruned rule. `rigops ledger diff` then shows week-over-week deltas per column, annotated with the interventions that landed between the two rows, so "did that help" starts from what moved and what you changed. The diff does not prove which change caused a move.
+`rigops ledger` writes one append-only row a week: EIT per turn, context size at session start, cache reuse, corrections, denials and the other columns in [docs/LEDGER.md](docs/LEDGER.md). `rigops ledger note` records an intervention next to the week it happened: a prompt change, a new hook, a pruned rule. `rigops ledger diff` then shows week-over-week deltas per column, annotated with the interventions that landed between the two rows, so "did that help" starts from what moved and what you changed. The diff does not prove which change caused a move.
 
 One column worth defining once: EIT (effective input tokens) = input + 1.25 × cache_creation + 0.1 × cache_read. It's the ledger's cost proxy, a fixed index and not a bill - cache writes and reads aren't free, and weighting them lets a cache-heavy week compare fairly against a cache-cold one.
 

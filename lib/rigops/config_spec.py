@@ -273,7 +273,7 @@ SPEC: tuple[Key, ...] = (
     _k("reaper.ignored_untracked_dirs", STRINGS, ["node_modules", "dist", ".turbo"],
         "Directory names treated as regenerated output."),
     _k("reaper.ignored_untracked_prefixes", STRINGS, [],
-        "Directory-name prefixes treated as regenerated output."),
+        "Name prefixes: an untracked path with a segment starting with one is regenerated output."),
     _k("reaper.precious", STRINGS,
         [".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"],
         "File-name globs; a tree holding an ignored match is kept, not removed."),

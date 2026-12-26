@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   rigops reap: removes merged or abandoned git worktrees under the
-  configured reaper.roots. Runs in apply mode; reaper.grace_days and
-  reaper.max_kills_per_tree still gate what it removes.
+  configured reaper.roots. Runs in apply mode; reaper.grace_days still
+  gates what it removes.
   Cadence: daily, 08:30 local time.
   rendered by rigops jobs install
 -->

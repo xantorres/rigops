@@ -71,7 +71,7 @@ A commit counts when it is not a merge, touches at least one of those paths and 
 
 Three keys tune what the `corrections` and `denials` metrics and `rigops mine` count. Each is an array of regular expressions (Python `re`), default `[]`. Every entry is compiled with `IGNORECASE`; a non-array, a non-string entry or an entry that does not compile stops the command with `error: ledger.<key>[<index>]: <reason>`.
 
-- `extra_correction_patterns` - a human prompt counts as a correction when its *first non-blank line* is matched (`search`, anywhere in the line) by one of these, in addition to the built-in English rule (which anchors at the start of the line).
+- `extra_correction_patterns` - a human prompt counts as a correction when *one of its first three non-blank lines* is matched (`search`, anywhere in the line) by one of these, in addition to the built-in English rule (which anchors at the start of the line). `rigops mine` tests the first non-blank line only.
 - `correction_exclude_patterns` - a line matched (`search`) by one of these never counts, whether the built-in rule or an extra pattern found it. Use it for lines the built-in leading-`no` rule misreads, such as Romance-language statements.
 - `extra_denial_patterns` - an `is_error` tool result counts as a denial when its flattened text is matched (`search`) by one of these, in addition to the built-in set.
 
@@ -439,7 +439,7 @@ Every key the code reads. "none" means no built-in default: the key is absent un
 | `reaper.kill_grace_s` | number | `5` | Seconds between SIGTERM and SIGKILL in the opt-in process sweeps. |
 | `reaper.max_worktrees` | integer | `5` | Linked worktrees per repo before it is flagged; 0 disables. |
 | `reaper.ignored_untracked_dirs` | array of string | `["node_modules","dist",".turbo"]` | Directory names treated as regenerated output. |
-| `reaper.ignored_untracked_prefixes` | array of string | `[]` | Directory-name prefixes treated as regenerated output. |
+| `reaper.ignored_untracked_prefixes` | array of string | `[]` | Name prefixes: an untracked path with a segment starting with one is regenerated output. |
 | `reaper.precious` | array of string | `[".env*","*.pem","*.key","*.p12","*.pfx","id_rsa","id_dsa","id_ecdsa","id_ed25519"]` | File-name globs; a tree holding an ignored match is kept, not removed. |
 | `janitor.rules` | array of janitor rule | `[]` | Cleanup rules applied in order. |
 | `janitor.watermarks` | array of object | `[]` | Size watermarks that append to the backlog. |
