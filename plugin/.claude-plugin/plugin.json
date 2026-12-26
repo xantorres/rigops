@@ -5,6 +5,6 @@
   "author": { "name": "Xan Torres" },
   "homepage": "https://github.com/xantorres/rigops",
   "repository": "https://github.com/xantorres/rigops",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": ["ops", "metrics", "launchd", "context", "governance"]
 }

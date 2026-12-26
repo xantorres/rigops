@@ -8,7 +8,7 @@
       "source": "./plugin",
       "description": "Weekly intervention ledger, context-tax tracker, launchd fleet doctor, and backlog governance for Claude Code rigs",
       "version": "1.0.0rc11",
-      "license": "MIT",
+      "license": "Apache-2.0",
       "homepage": "https://github.com/xantorres/rigops",
       "repository": "https://github.com/xantorres/rigops",
       "keywords": ["ops", "metrics", "launchd", "context", "governance"],

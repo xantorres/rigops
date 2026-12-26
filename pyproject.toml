@@ -7,7 +7,7 @@ name = "rigops"
 dynamic = ["version"]
 description = "Ops layer for a long-running agent rig: measure whether each tweak worked."
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = []
