@@ -404,6 +404,42 @@ class TruncateSkipOutputTests(unittest.TestCase):
         self.assertEqual(payload["rules"][0]["skipped"], "would skip: modified in the last 60s")
 
 
+class MistypedRuleTests(unittest.TestCase):
+    BAD_RULES = [
+        ("", {"action": "delete", "older_then_days": 30}),
+        ("", {"action": "delete", "older_than_days": -1}),
+        ("", {"action": "keep_newest_n", "keep": -1}),
+        ("f0", {"action": "truncate", "archived": True}),
+        ("f0", {"action": "truncate", "keep_line": 10}),
+    ]
+
+    def test_apply_exits_2_and_leaves_every_file_alone(self):
+        for target, fields in self.BAD_RULES:
+            with self.subTest(fields), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                base = root / "base"
+                base.mkdir()
+                now = time.time()
+                for i in range(5):
+                    (base / f"f{i}").write_text("line\n" * 600)
+                    _settle(base / f"f{i}", now)
+                config = root / "config.json"
+                config.write_text(json.dumps({"janitor": {"rules": [
+                    {"name": "r", "path": str(base / target), **fields},
+                ]}}))
+                env = {**os.environ, "HOME": str(root), "RIGOPS_CONFIG": str(config),
+                       "RIGOPS_STATE_DIR": str(root / "state")}
+                proc = subprocess.run(
+                    [*RIGOPS, "janitor", "--apply"],
+                    capture_output=True, text=True, check=False, timeout=60, env=env,
+                )
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertEqual(
+                    {f.name: f.read_text() for f in base.iterdir()},
+                    {f"f{i}": "line\n" * 600 for i in range(5)},
+                )
+
+
 class KeepNewestNTests(unittest.TestCase):
     def test_keeps_newest_3_of_5(self):
         with tempfile.TemporaryDirectory() as tmp:

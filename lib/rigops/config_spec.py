@@ -102,16 +102,24 @@ def obj(**fields: Type) -> Type:
     return Type("object", check)
 
 
+def _not_negative(inner: Type) -> Type:
+    def check(value: Any, path: str) -> None:
+        inner.check(value, path)
+        if not value >= 0:
+            raise RigopsError(f"config key {path}: expected 0 or more, got {value}")
+    return Type(f"{inner.label}, 0 or more", check)
+
+
 JANITOR_ACTIONS = {
     "report": {},
     "delete": {},
-    "keep_newest_n": {"keep": INT},
+    "keep_newest_n": {"keep": _not_negative(INT)},
     "truncate": {"keep_lines": INT, "archive": BOOL},
     "command": {"command": STRING, "timeout_s": NUMBER},
 }
 _JANITOR_COMMON = {
-    "name": STRING, "path": STRING, "glob": STRING, "older_than_days": NUMBER,
-    "max_depth": INT, "dirs": BOOL, "only_empty": BOOL,
+    "name": STRING, "path": STRING, "glob": STRING,
+    "older_than_days": _not_negative(NUMBER), "max_depth": INT, "dirs": BOOL, "only_empty": BOOL,
 }
 
 
@@ -122,9 +130,11 @@ def _janitor_rule(value: Any, path: str) -> None:
     if not isinstance(action, str) or action not in JANITOR_ACTIONS:
         names = ", ".join(sorted(JANITOR_ACTIONS))
         raise RigopsError(f"config key {path}.action: expected one of {names}, got {action!r}")
-    for name, field_type in {**_JANITOR_COMMON, **JANITOR_ACTIONS[action]}.items():
-        if name in value:
-            field_type.check(value[name], f"{path}.{name}")
+    known = {"action": STRING, **_JANITOR_COMMON, **JANITOR_ACTIONS[action]}
+    for name, entry in value.items():
+        if name not in known:
+            raise RigopsError(f"config key {path}.{name}: not a field of a '{action}' rule")
+        known[name].check(entry, f"{path}.{name}")
 
 
 JANITOR_RULE = Type("janitor rule", _janitor_rule)
