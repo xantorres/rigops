@@ -7,9 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+1.0.0 is the first stable release. From it on, `docs/CONTRACT.md` holds until 2.0: the commands, flags, exit codes, `--json` keys, state files and config keys it lists as stable change only the way its compatibility section allows.
+
 ### Changed
 
 - Relicensed from MIT to Apache 2.0. Versions already released stay under MIT.
+- `reap` no longer signals a process in order to remove a worktree. A tree with a live process is kept and `reap --apply` prints the pids. It used to stop one that had no terminal and whose parent had exited. Only the opt-in orphan and dev-server sweeps signal, a process in a worktree under `reaper.roots` included, and `reaper.max_kills_per_tree` and `reaper.kill_grace_s` apply to those alone.
+- `reaper.ignored_untracked_prefixes` defaults to `[]`; it was `["coverage"]`. The old default also matched an untracked source file such as `coverage_report.py`, so a merged tree holding one counted as clean and could be removed.
+- `ledger diff` lists the notes dated on or after the baseline row and before the latest row. It used to list the ones after the baseline date up to and including the latest date, so a note written the day a row was taken showed against the week before it.
+- The ledger no longer counts a reply the harness writes in place of the model (`model` `<synthetic>`) as a turn. Each row records what it counted as `"counting": 2` in `metric_defs`, and `ledger diff` prints `not comparable` for every transcript column between a row with that definition and one without. This also covers the resumed-session fix of 1.0.0rc11, which changed the counts without marking the rows.
+- The plugin hook forwards `session-start` to `rigops hook`, so a plugin install prints the stale-gates line and the version line at session start. It printed nothing there since 1.0.0rc4.
+- The `pointers` doctor check knows the `claude-opus-5-6` and `claude-sonnet-5-6` model names.
+- Now experimental, so they can change or go in a minor release: the `text_per_prompt` ledger column, the per-surface session-start columns (`turn1_p50_desktop`, `turn1_p50_cli`, `turn1_p50_headless`, `turn1_sessions_by_surface`), `ledger.list_prices`, `reaper.archive` with its refs and backups, and `doctor.cause_policy` with `doctor.cause_probe_command` and `holds.json`. `docs/CONTRACT.md` and `docs/LEDGER.md` mark them.
+- `docs/CONTRACT.md` gains the rules it was missing. A metric's definition can change within 1.x, recorded in `metric_defs`. A default or threshold can change in a minor release. Data from an experimental part stays experimental inside a stable command. The transcript, `launchctl`, `ps` and `lsof` formats rigops reads are not its own to keep stable.
+- `docs/CONTRACT.md`, `docs/SAFETY.md`, `docs/LEDGER.md`, `docs/REGISTRY.md` and the README no longer say what the code does not do. `doctor --exit-zero` exits `0` on a config that cannot be loaded. A registry file with no `items:` line is an empty fleet. A custom check that times out is `fail` when `fail_exit` is set. Corrections are read from the first three non-blank lines of a prompt. `RIGOPS_PROBES` is internal. EIT is a fixed index, not a bill, and the diff does not prove which change moved a number. `docs/SAFETY.md` lists what `reap` cannot see: unpushed commits in a submodule that shows clean, an edit under `skip-worktree`, a worktree created a moment ago, and untracked files under `dist/`.
+
+### Fixed
+
+- A `janitor` rule with a field its action does not have, or with a negative `keep` or `older_than_days`, is a config error: `config check` names it and the commands that read the config exit `2`. A mistyped `older_than_days` used to be ignored, which left the rule matching files of any age.
+
+### Upgrading from 0.13.x
+
+- Run `rigops config check` first. A `janitor` rule with an unknown field or a negative number now stops `doctor`, `janitor`, `reap`, `tax` and `ledger write` with exit `2`.
+- One default changed: `reaper.ignored_untracked_prefixes` is `[]`. Set it to `["coverage"]` to get the old behaviour back.
+- The notes under "Upgrading from 1.0.0rc1" and "Upgrading from 0.13.x" further down still apply. Treat any non-zero exit code as not passed.
+- The first `ledger diff` across the upgrade prints `not comparable` for the transcript columns. While its transcripts exist, an older row can be rewritten with `ledger write --at <date> --force`.
+- If a hook of your own prints the stale-gates line at session start, remove it or the plugin's: both print now.
+- Coming from 0.10, 0.11 or 0.12: `docs/UPGRADING.md` has the whole path.
 
 ## [1.0.0rc11] - 2026-12-25
 
