@@ -81,6 +81,39 @@ class ComparabilityTests(unittest.TestCase):
         self.assertTrue(levers.compute_deltas(old, new)["corrections"]["comparable"])
 
 
+class CountingChangeTests(unittest.TestCase):
+    OLD = {"version": 1, "date": "2026-08-08", "metric_defs": {"corrections": 2},
+           "turns": 61, "eit_total": 61000, "turn1_beta": 900, "opus_pct": 80.0,
+           "corrections": 4, "fixed_tax_b": 500, "cave_score": 60}
+
+    def _new(self, date: str, turns: int) -> dict:
+        return {**self.OLD, "date": date, "turns": turns, "eit_total": turns * 1000,
+                "fixed_tax_b": 600, "cave_score": 66,
+                "metric_defs": dict(ledger_row.METRIC_DEFS)}
+
+    def test_a_row_that_counted_copies_twice_has_no_trend_against_a_new_one(self):
+        deltas = levers.compute_deltas(self.OLD, self._new("2026-08-15", 31))
+
+        for key in ("turns", "eit_total", "turn1_beta", "opus_pct", "corrections"):
+            self.assertEqual(
+                (key, deltas[key]["comparable"], deltas[key]["delta"], deltas[key]["pct"]),
+                (key, False, None, None))
+
+    def test_columns_not_counted_from_transcripts_keep_their_trend(self):
+        deltas = levers.compute_deltas(self.OLD, self._new("2026-08-15", 31))
+
+        self.assertEqual(deltas["fixed_tax_b"],
+                         {"old": 500, "new": 600, "delta": 100, "pct": 20.0, "comparable": True})
+        self.assertEqual(deltas["cave_score"],
+                         {"old": 60, "new": 66, "delta": 6, "pct": 10.0, "comparable": True})
+
+    def test_two_new_rows_compare(self):
+        deltas = levers.compute_deltas(self._new("2026-08-15", 40), self._new("2026-08-22", 30))
+
+        self.assertEqual(deltas["turns"],
+                         {"old": 40, "new": 30, "delta": -10, "pct": -25.0, "comparable": True})
+
+
 class FingerprintTests(EnvIsolatedTestCase):
     def _tax_cfg(self, *paths: Path) -> dict:
         return {"fixed_tax": {"paths": [str(p) for p in paths], "globs": []}}
@@ -150,6 +183,20 @@ class DiffOutputTests(EnvIsolatedTestCase):
         self.assertIn("always-loaded files: changed", out)
         self.assertIn("measurement config: unchanged", out)
         self.assertIn("not comparable", next(ln for ln in out.splitlines() if "corrections" in ln))
+
+    def test_text_shows_no_percentage_for_a_column_whose_counting_changed(self):
+        rows = [
+            {"version": 1, "date": "2026-08-08", "turns": 61, "fixed_tax_b": 500,
+             "metric_defs": {"corrections": 2}},
+            {"version": 1, "date": "2026-08-15", "turns": 31, "fixed_tax_b": 600,
+             "metric_defs": dict(ledger_row.METRIC_DEFS)},
+        ]
+        lines = self._diff(rows).stdout.splitlines()
+        turns = next(ln for ln in lines if ln.split()[:1] == ["turns"])
+        tax = next(ln for ln in lines if "fixed" in ln)
+        self.assertIn("not comparable", turns)
+        self.assertNotIn("%", turns)
+        self.assertIn("+20.0%", tax)
 
     def test_unknown_when_old_row_lacks_fields(self):
         rows = [{"date": "2026-08-08", "turns": 1},

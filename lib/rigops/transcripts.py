@@ -187,7 +187,7 @@ def turns_in_file(path, root, since, until, lines, counts=None) -> list[dict]:
             continue
         message = obj.get("message") or {}
         usage = message.get("usage")
-        if not usage:
+        if not usage or linetypes.harness_reply(message):
             continue
         mid = message.get("id") or None
         if mid is None:

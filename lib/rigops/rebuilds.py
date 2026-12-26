@@ -16,7 +16,7 @@ import os
 import statistics
 from collections import Counter
 
-from rigops import transcripts
+from rigops import linetypes, transcripts
 
 MIN_LOST = 10_000
 KEEP_RATIO = 0.5
@@ -81,7 +81,7 @@ def scan(path: str, since=None, until=None, lines=None, claimed=None) -> tuple[l
             continue
         message = obj.get("message") or {}
         usage, mid = message.get("usage"), message.get("id") or None
-        if not usage or (mid is not None and mid in seen):
+        if not usage or linetypes.harness_reply(message) or (mid is not None and mid in seen):
             continue
         seen.add(mid)
         call = (mid, obj.get("requestId"))

@@ -116,6 +116,32 @@ class ResumedSessionTests(unittest.TestCase):
         self.assertEqual(starts.count_calls(SINCE, UNTIL, self.root), {"Bash": 4})
 
 
+class PlaceholderReplyTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        placeholder = _call("m2", "r2", 1, created=0)
+        placeholder["message"]["model"] = "<synthetic>"
+        placeholder["message"]["usage"]["input_tokens"] = 0
+        path = self.root / "-Users-alice-app" / "a.jsonl"
+        path.parent.mkdir(parents=True)
+        rows = [_call("m1", "r1", 0), placeholder, _call("m3", "r3", 2)]
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+    def test_a_reply_the_harness_wrote_itself_is_not_a_turn(self):
+        turns = corpus.scan(self.root, SINCE, UNTIL).turns
+
+        self.assertEqual([t["model"] for t in turns], ["model-a", "model-a"])
+        self.assertEqual(len(transcripts.collect_turns(None, None, self.root)), 2)
+
+    def test_a_reply_the_harness_wrote_itself_is_not_the_call_before_a_rebuild(self):
+        found, _ = rebuilds.collect(SINCE, UNTIL, transcripts_dir=self.root)
+
+        self.assertEqual([(hit["lost"], hit["gap_s"], hit["model_change"]) for hit in found],
+                         [(50_010, 120, False)])
+
+
 class NoIdTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

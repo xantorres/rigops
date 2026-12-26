@@ -121,7 +121,7 @@ class CorrectionWindowTests(unittest.TestCase):
     def test_row_version_marks_the_redefinition(self):
         old = {"version": 1, "date": "2026-11-23", "corrections": 9}
         new = {"version": 1, "date": "2026-11-30", "corrections": 20,
-               "metric_defs": ledger_row.METRIC_DEFS}
+               "metric_defs": dict(corrections=ledger_row.METRIC_DEFS["corrections"])}
         self.assertEqual(ledger_row.METRIC_DEFS["corrections"], 2)
         self.assertFalse(ledger_row.comparable("corrections", old, new))
         self.assertTrue(ledger_row.comparable("denials", old, new))
@@ -132,7 +132,7 @@ class CorrectionWindowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             row = levers.build_row(dt.date(2026, 8, 15), "", cfg={"transcripts_dir": tmp},
                                    transcripts_dir=tmp)
-        self.assertEqual(row["metric_defs"], {"corrections": 2})
+        self.assertEqual(row["metric_defs"]["corrections"], 2)
 
 
 if __name__ == "__main__":

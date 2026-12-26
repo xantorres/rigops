@@ -6,7 +6,9 @@ from pathlib import Path
 
 ROW_VERSION = 1
 REDEFINED_METRICS = {1: frozenset({"corrections", "denials", "denials_headless"})}
-METRIC_DEFS = {"corrections": 2}
+COUNTING = "counting"
+METRIC_DEFS = {"corrections": 2, COUNTING: 2}
+NOT_FROM_TRANSCRIPTS = frozenset({"fixed_tax_b", "cave_score"})
 MAX_UNPARSED_PCT = 1
 MIN_TURNS = 20
 CONFIG_SECTIONS = ("ledger", "fixed_tax", "sources", "transcripts_dir")
@@ -51,7 +53,8 @@ def metric_def(row: dict, metric: str) -> int:
 
 def comparable(metric: str, old: dict, new: dict) -> bool:
     low, high = sorted((row_version(old), row_version(new)))
-    if metric_def(old, metric) != metric_def(new, metric):
+    names = (metric,) if metric in NOT_FROM_TRANSCRIPTS else (metric, COUNTING)
+    if any(metric_def(old, name) != metric_def(new, name) for name in names):
         return False
     return not any(
         metric in metrics for version, metrics in REDEFINED_METRICS.items() if low < version <= high

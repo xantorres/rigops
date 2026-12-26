@@ -1,7 +1,8 @@
 {
   "version": 1,
   "metric_defs": {
-    "corrections": 2
+    "corrections": 2,
+    "counting": 2
   },
   "date": "2026-08-15",
   "label": "golden",

@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 
+def harness_reply(message: dict) -> bool:
+    """True for a reply the harness wrote in place of a model call, which spent no tokens."""
+    return message.get("model") == "<synthetic>"
+
+
 def well_typed(obj: dict) -> bool:
     """False for an assistant line holding a field the reader, or a sum over it, cannot use."""
     if obj.get("type") != "assistant":
