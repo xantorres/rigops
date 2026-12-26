@@ -71,6 +71,18 @@ class RowCountsTests(unittest.TestCase):
                 str(main), Path(tmp), None, None, [json.dumps(line) for line in lines], counts)
         self.assertEqual((found, counts), ([], {"seen": 2, "parsed": 0}))
 
+    def test_an_assistant_line_with_a_wrongly_typed_tool_call_counts_as_unparsed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main, _ = make_corpus(Path(tmp), good=30)
+            calls = (dict(name=["Read"]), dict(id=["t1"]), dict(input="file_path"))
+            lines = [json.loads(_turn(10, n)) for n in (90, 91, 92)]
+            for line, call in zip(lines, calls):
+                line["message"]["content"] = [dict(type="tool_use") | call]
+            counts = dict(seen=0, parsed=0)
+            found = transcripts.turns_in_file(
+                str(main), Path(tmp), None, None, [json.dumps(line) for line in lines], counts)
+        self.assertEqual((found, counts), ([], dict(seen=3, parsed=0)))
+
     def test_each_transcript_file_is_opened_once_per_row(self):
         opened: Counter = Counter()
         real_open = builtins.open

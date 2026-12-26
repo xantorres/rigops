@@ -159,6 +159,24 @@ class UndecodableStartsTests(unittest.TestCase):
         self.assertEqual(dict(calls), {"Read": 1})
 
 
+    def test_a_line_whose_message_is_not_an_object_does_not_stop_the_call_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._tree(tmp, call_row("sess-bad", "2026-08-12T09:00:00Z", "Read"))
+            wrong = [
+                dict(type="assistant", timestamp="2026-08-12T09:01:00Z", message="tool_use"),
+                dict(type="assistant", timestamp="2026-08-12T09:02:00Z",
+                     message=dict(id=["m"], content=[dict(type="tool_use", id="t9", name="Bash")])),
+                dict(type="assistant", timestamp="2026-08-12T09:03:00Z",
+                     message=dict(id="m", content="tool_use")),
+                dict(type="assistant", timestamp="2026-08-12T09:04:00Z",
+                     message=dict(id="m", content=[dict(type="tool_use", id=["t"], name="Bash")])),
+            ]
+            with open(path, "a") as fh:
+                fh.write("".join(json.dumps(row) + "\n" for row in wrong))
+            calls = starts.count_calls(AUG_10, AUG_17, transcripts_dir=tmp)
+        self.assertEqual(dict(calls), dict(Read=1))
+
+
 class DeadWeightTests(unittest.TestCase):
     def test_calls_count_subagents_and_respect_the_window(self):
         with tempfile.TemporaryDirectory() as tmp:

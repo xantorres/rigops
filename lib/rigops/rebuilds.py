@@ -69,7 +69,7 @@ def scan(path: str, since=None, until=None, lines=None, claimed=None) -> tuple[l
             obj = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(obj, dict):
+        if not isinstance(obj, dict) or not linetypes.well_typed(obj):
             continue
         kind = obj.get("type")
         version = obj.get("version") or version
@@ -184,7 +184,7 @@ def compactions_in_file(path: str, since, until, lines: list[str], claimed=None)
             continue
         if inside and f"{obj.get('type')}:{obj.get('subtype')}" == COMPACT:
             uuid = obj.get("uuid")
-            if claimed is not None and uuid:
+            if claimed is not None and uuid and isinstance(uuid, str):
                 if uuid in claimed:
                     continue
                 claimed.add(uuid)

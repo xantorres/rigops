@@ -13,7 +13,7 @@ import os
 import statistics
 from collections import Counter, defaultdict
 
-from rigops import calls, transcripts
+from rigops import calls, linetypes, transcripts
 
 SHAPE_TYPE = "api-request-shape"
 BUILTIN = "builtin"
@@ -193,7 +193,7 @@ def count_calls(since, until, transcripts_dir=None) -> Counter:
                     ts = transcripts.parse_ts(obj.get("timestamp") or "")
                 except (json.JSONDecodeError, ValueError, AttributeError):
                     continue
-                if obj.get("type") != "assistant":
+                if obj.get("type") != "assistant" or not linetypes.well_typed(obj):
                     continue
                 if (since is not None and ts < since) or (until is not None and ts >= until):
                     continue

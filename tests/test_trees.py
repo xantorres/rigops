@@ -136,6 +136,25 @@ class ReadsInFileTests(unittest.TestCase):
 
         self.assertEqual(self._files(lines), ["/repo/a.py", "/repo/b.py"])
 
+    def test_a_read_call_whose_input_is_not_an_object_is_skipped(self):
+        lines = [
+            _line(0, [dict(type="tool_use", name="Read", input="file_path")]),
+            _line(1, [_read("/repo/b.py")]),
+        ]
+
+        self.assertEqual(self._files(lines), ["/repo/b.py"])
+
+    def test_a_line_whose_message_is_not_an_object_is_skipped(self):
+        stamp = T0.isoformat()
+        lines = [
+            json.dumps(dict(type="assistant", timestamp=stamp, message="file_path")),
+            json.dumps(dict(type="assistant", timestamp=stamp, sessionId=["s-1"],
+                            message=dict(content=[_read("/repo/a.py")]))),
+            _line(1, [_read("/repo/b.py")]),
+        ]
+
+        self.assertEqual(self._files(lines), ["/repo/b.py"])
+
     def test_each_read_carries_its_time_transcript_and_session(self):
         found = trees.reads_in_file(
             self.PATH, T0, T0 + dt.timedelta(hours=1), [_line(3, [_read("/repo/a.py")])]

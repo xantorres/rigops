@@ -10,8 +10,8 @@ def once(turns: list[dict]) -> list[dict]:
 
 
 def claim(claimed: set | None, key) -> bool:
-    """False when an earlier read already claimed ``key``; entries without one are all kept."""
-    if claimed is None or not key:
+    """False when an earlier read already claimed ``key``; entries without a usable one are kept."""
+    if claimed is None or not key or not isinstance(key, (str, tuple)):
         return True
     if key in claimed:
         return False

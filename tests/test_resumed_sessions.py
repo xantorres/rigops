@@ -167,6 +167,20 @@ class NoIdTests(unittest.TestCase):
         self.assertEqual(starts.count_calls(SINCE, UNTIL, self.root), {"Bash": 4})
 
 
+class WronglyTypedIdTests(unittest.TestCase):
+    def test_rows_whose_id_is_not_text_are_each_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            said, boundary = _said("p1", 1, CORRECTION), _boundary("u1", 2)
+            said["uuid"], boundary["uuid"] = ["p1"], ["u1"]
+            path = Path(tmp) / "-Users-alice-app" / "a.jsonl"
+            path.parent.mkdir(parents=True)
+            path.write_text("".join(json.dumps(row) + "\n" for row in (said, said, boundary)))
+
+            scanned = corpus.scan(Path(tmp), SINCE, UNTIL)
+
+        self.assertEqual((scanned.friction["prompts"], scanned.compactions), (2, 1))
+
+
 class EmptyIdTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

@@ -72,6 +72,24 @@ class ScanTests(unittest.TestCase):
         found, _ = rebuilds.collect(None, None, transcripts_dir=self.root)
         self.assertEqual(len(found), 4)
 
+    def test_an_assistant_line_with_a_field_of_the_wrong_type_is_skipped(self):
+        path = self.root / "-Users-alice-app" / "sess-1.jsonl"
+        rows = path.read_text()
+        usage = dict(input_tokens=1, cache_creation_input_tokens=90_000)
+        wrong = dict(
+            message_is_text=dict(message="usage"),
+            usage_is_text=dict(message=dict(id="m9", usage="x")),
+            token_count_is_text=dict(message=dict(id="m9", usage=dict(usage, input_tokens="1"))),
+            message_id_is_a_list=dict(message=dict(id=["m9"], usage=usage)),
+            timestamp_is_a_number=dict(timestamp=5, message=dict(id="m9", usage=usage)),
+        )
+        for name, fields in wrong.items():
+            with self.subTest(name):
+                row = dict(type="assistant", sessionId="sess-1", timestamp=at(151)) | fields
+                path.write_text(rows + json.dumps(row) + "\n")
+                found, _ = rebuilds.collect(None, None, transcripts_dir=self.root)
+                self.assertEqual(len(found), 4)
+
     def test_each_rebuild_gets_its_class(self):
         found, _ = rebuilds.collect(None, None, transcripts_dir=self.root)
         self.assertEqual([h["class"] for h in found], ["quick", "compaction", "idle", "other"])

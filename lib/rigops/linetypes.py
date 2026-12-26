@@ -22,11 +22,13 @@ def well_typed(obj: dict) -> bool:
     cache = usage.get("cache_creation") or {}
     if not isinstance(cache, dict):
         return False
+    blocks = [item for item in content if isinstance(item, dict)]
     texts = [obj.get("timestamp"), obj.get("sessionId"), obj.get("requestId"),
              message.get("id"), message.get("model")]
-    texts += [item.get("text") for item in content if isinstance(item, dict)]
+    texts += [block.get(key) for block in blocks for key in ("text", "id", "name")]
     numbers = [cache.get("ephemeral_1h_input_tokens")]
     numbers += [usage.get(f"{kind}_tokens") for kind in
                 ("input", "output", "cache_creation_input", "cache_read_input")]
     return (all(v is None or isinstance(v, str) for v in texts)
-            and all(v is None or isinstance(v, (int, float)) for v in numbers))
+            and all(v is None or isinstance(v, (int, float)) for v in numbers)
+            and all(isinstance(block.get("input") or {}, dict) for block in blocks))

@@ -7,7 +7,7 @@ import json
 from collections import defaultdict
 from typing import NamedTuple
 
-from rigops import transcripts
+from rigops import linetypes, transcripts
 
 TOP_TREES = 10
 
@@ -52,6 +52,8 @@ def reads_in_file(path: str, since, until, lines: list[str]) -> list[Read]:
         except (ValueError, AttributeError):
             continue
         if obj.get("type") != "assistant" or not since <= ts < until:
+            continue
+        if not linetypes.well_typed(obj):
             continue
         session = obj.get("sessionId") or "unknown"
         found.extend(Read(ts, path, session, file) for file in _read_calls(obj))
