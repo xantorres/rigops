@@ -1,31 +1,10 @@
-"""Attribution of matched processes: who still owns a process rooted in a tree."""
+"""Processes rooted in a worktree: none is signalled, each one keeps the tree."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from rigops.reap_procs import _filter_killable
-
-
-def owned_pids(pids: set[int], snap: dict[int, dict]) -> set[int]:
-    """Matched pids that something alive outside the matched set still owns.
-
-    Walk each pid up through parents that are themselves matched; the top-most
-    matched ancestor must have been reparented to init (ppid 1), or a live
-    editor or shell outside the tree may still be using the process.
-    """
-    owned: set[int] = set()
-    for pid in pids:
-        if pid not in snap:
-            continue
-        top, seen = pid, {pid}
-        while snap[top]["ppid"] in pids and snap[top]["ppid"] in snap \
-                and snap[top]["ppid"] not in seen:
-            top = snap[top]["ppid"]
-            seen.add(top)
-        if snap[top]["ppid"] != 1:
-            owned.add(pid)
-    return owned
 
 
 def split_owned(rooted: set[int], snap: dict[int, dict]) -> tuple[set[int], set[int]]:

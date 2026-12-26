@@ -57,7 +57,7 @@ from rigops.reap_guards import (
     precious_path,
 )
 from rigops.reap_merged import work_on_target
-from rigops.reap_owned import owned_entries, owned_pids, split_owned  # noqa: F401
+from rigops.reap_owned import owned_entries, split_owned
 from rigops.reap_procs import (  # noqa: F401
     ETIME_RE,
     _alive_for_blocking,
