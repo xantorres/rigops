@@ -26,9 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A `janitor` rule with a field its action does not have, or with a number that is negative or not finite, is a config error: `config check` names it and the commands that read the config exit `2`. A mistyped `older_than_days` used to be ignored, which left the rule matching files of any age.
 - `doctor` judges a lever band only against earlier rows counted the same way as the newest one, and the `ledger write` summary prints `not comparable` in place of a percentage across the change. The first weeks after an upgrade used to warn about a rise that `ledger diff` calls `not comparable`.
-- `reap --apply` counts only the trees it removed as `reclaimed`, and lists ignored files as removed only for those. It counted every tree it had judged removable, the ones it kept included.
+- `reap --apply` counts only the trees it removed as `reclaimed`, and lists ignored files as removed only for those. With `--dry-run` it leaves a tree that a live process blocks out of `reclaimable`. It counted every tree it had judged removable, the ones it kept included.
 - A negative `reaper.max_kills_per_tree` works like `0`: no sweep signals anything. It used to keep every worktree as well.
-- `ledger write`, `eit --rebuilds` and `tax --starts` skip an assistant line with a wrongly typed field, a tool call's `id`, `name` or `input` included, and count a user row or compaction boundary whose id is not text like one with no id. Each of these used to stop the command with a traceback.
+- `ledger write`, `eit`, `tax --dead` and `tax --groups` skip an assistant line with a wrongly typed field, a tool call's `id`, `name` or `input` included, and count a user row or compaction boundary whose id is not text like one with no id. A line like that could stop the command with a traceback.
 
 ### Upgrading from 0.13.x
 
