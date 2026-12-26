@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `reap` no longer signals a process in order to remove a worktree. A tree with a live process is kept and `reap --apply` prints the pids. It used to stop one that had no terminal and whose parent had exited. Only the opt-in orphan and dev-server sweeps signal, a process in a worktree under `reaper.roots` included, and `reaper.max_kills_per_tree` and `reaper.kill_grace_s` apply to those alone.
 - `reaper.ignored_untracked_prefixes` defaults to `[]`; it was `["coverage"]`. The old default also matched an untracked source file such as `coverage_report.py`, so a merged tree holding one counted as clean and could be removed.
 - `ledger diff` lists the notes dated on or after the baseline row and before the latest row. It used to list the ones after the baseline date up to and including the latest date, so a note written the day a row was taken showed against the week before it.
-- The ledger no longer counts a reply the harness writes in place of the model (`model` `<synthetic>`) as a turn. Each row records what it counted as `"counting": 2` in `metric_defs`, and `ledger diff` prints `not comparable` for every transcript column between a row with that definition and one without. This also covers the resumed-session fix of 1.0.0rc11, which changed the counts without marking the rows.
+- The ledger no longer counts a reply the harness writes in place of the model (`model` `<synthetic>`) as a turn, and neither does `rigops eit`. Each row records what it counted as `"counting": 2` in `metric_defs`, and `ledger diff` prints `not comparable` for every transcript column between a row with that definition and one without. This also covers the resumed-session fix of 1.0.0rc11, which changed the counts without marking the rows.
 - The plugin hook forwards `session-start` to `rigops hook`, so a plugin install prints the stale-gates line and the version line at session start. It printed nothing there since 1.0.0rc4.
 - The `pointers` doctor check knows the `claude-opus-5-6` and `claude-sonnet-5-6` model names.
 - Now experimental, so they can change or go in a minor release: the `text_per_prompt` ledger column, the per-surface session-start columns (`turn1_p50_desktop`, `turn1_p50_cli`, `turn1_p50_headless`, `turn1_sessions_by_surface`), `ledger.list_prices`, `reaper.archive` with its refs and backups, and `doctor.cause_policy` with `doctor.cause_probe_command` and `holds.json`. `docs/CONTRACT.md` and `docs/LEDGER.md` mark them.
@@ -24,14 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A `janitor` rule with a field its action does not have, or with a negative `keep` or `older_than_days`, is a config error: `config check` names it and the commands that read the config exit `2`. A mistyped `older_than_days` used to be ignored, which left the rule matching files of any age.
+- A `janitor` rule with a field its action does not have, or with a number that is negative or not finite, is a config error: `config check` names it and the commands that read the config exit `2`. A mistyped `older_than_days` used to be ignored, which left the rule matching files of any age.
+- `doctor` judges a lever band only against earlier rows counted the same way as the newest one, and the `ledger write` summary prints `not comparable` in place of a percentage across the change. The first weeks after an upgrade used to warn about a rise that `ledger diff` calls `not comparable`.
+- `reap --apply` counts only the trees it removed as `reclaimed`, and lists ignored files as removed only for those. It counted every tree it had judged removable, the ones it kept included.
+- A negative `reaper.max_kills_per_tree` works like `0`: no sweep signals anything. It used to keep every worktree as well.
+- `ledger write`, `eit --rebuilds` and `tax --starts` skip an assistant line with a wrongly typed field, a tool call's `id`, `name` or `input` included, and count a user row or compaction boundary whose id is not text like one with no id. Each of these used to stop the command with a traceback.
 
 ### Upgrading from 0.13.x
 
-- Run `rigops config check` first. A `janitor` rule with an unknown field or a negative number now stops `doctor`, `janitor`, `reap`, `tax` and `ledger write` with exit `2`.
+- Run `rigops config check` first. A `janitor` rule with an unknown field, or with a number that is negative or not finite, now stops `doctor`, `janitor`, `reap`, `tax` and `ledger write` with exit `2`. The scheduled `doctor` passes `--exit-zero`, so it prints the error and exits `0`.
 - One default changed: `reaper.ignored_untracked_prefixes` is `[]`. Set it to `["coverage"]` to get the old behaviour back.
-- The notes under "Upgrading from 1.0.0rc1" and "Upgrading from 0.13.x" further down still apply. Treat any non-zero exit code as not passed.
-- The first `ledger diff` across the upgrade prints `not comparable` for the transcript columns. While its transcripts exist, an older row can be rewritten with `ledger write --at <date> --force`.
+- The notes under "Upgrading from 1.0.0rc1" and "Upgrading from 0.13.x" further down still apply, apart from the line saying no default changed. Treat any non-zero exit code as not passed.
+- The first `ledger diff` across the upgrade prints `not comparable` for the transcript columns. While its transcripts exist, an older row can be rewritten with `ledger write --at <date> --force`. The rewrite measures `fixed_tax_b` from the files as they are today.
 - If a hook of your own prints the stale-gates line at session start, remove it or the plugin's: both print now.
 - Coming from 0.10, 0.11 or 0.12: `docs/UPGRADING.md` has the whole path.
 
