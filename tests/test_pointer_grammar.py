@@ -185,7 +185,7 @@ class McpReTests(unittest.TestCase):
 class DefaultModelsTests(unittest.TestCase):
     def test_current_family_ids_are_known(self):
         for model in ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
-                      "claude-fable-5-2"):
+                      "claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6"):
             with self.subTest(model=model):
                 self.assertIn(model, DEFAULT_MODELS)
 
