@@ -29,10 +29,8 @@ def owned_pids(pids: set[int], snap: dict[int, dict]) -> set[int]:
 
 
 def split_owned(rooted: set[int], snap: dict[int, dict]) -> tuple[set[int], set[int]]:
-    """(killable, owned): the signalable subset of rooted, split by attribution."""
-    killable = _filter_killable(rooted, snap)
-    owned = owned_pids(rooted, snap) & killable
-    return killable - owned, owned
+    """(killable, kept): nothing rooted in a worktree is signalled, so it all blocks removal."""
+    return set(), _filter_killable(rooted, snap)
 
 
 def owned_entries(label: str, owned: set[int], snap: dict[int, dict]) -> list[dict]:

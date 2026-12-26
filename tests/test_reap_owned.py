@@ -96,13 +96,13 @@ class OwnedRunTests(GitFixtureTestCase):
         path = Path(os.environ["RIGOPS_STATE_DIR"]) / "reap.log"
         return path.read_text() if path.exists() else ""
 
-    def test_orphaned_root_and_child_are_killed_and_the_tree_removed(self):
+    def test_reparented_root_and_child_are_not_signalled_and_block_removal(self):
         snap = {900001: proc(1), 900002: proc(900001)}
         calls, payload = self.run_with(snap, {900001: self.tree})
-        self.assertEqual(calls[0], (self.tree, {900001: "cwd", 900002: "child"}))
+        self.assertEqual(calls[0][1], {})
         target = payload["repos"][0]["worktrees"][0]
-        self.assertEqual(target["blockers"], [])
-        self.assertTrue(target["applied"]["removed"])
+        self.assertEqual(sorted(target["blockers"]), [900001, 900002])
+        self.assertTrue(self.wt_path.exists())
 
     def test_owned_root_and_children_are_not_signalled_and_block_removal(self):
         snap = {OUTSIDE: proc(1), 900001: proc(OUTSIDE), 900002: proc(900001)}
@@ -127,13 +127,13 @@ class OwnedRunTests(GitFixtureTestCase):
         self.assertIn(f"tree={self.tree}", line)
         self.assertIn("pids=900001,900002", line)
 
-    def test_mixed_tree_kills_only_what_it_can_attribute_and_keeps_the_tree(self):
+    def test_mixed_tree_signals_nothing_and_keeps_the_tree(self):
         snap = {OUTSIDE: proc(1), 900001: proc(1), 900002: proc(900001),
                 900003: proc(OUTSIDE), 900004: proc(900003)}
         calls, payload = self.run_with(snap, {900001: self.tree, 900003: self.tree})
-        self.assertEqual(calls[0][1], {900001: "cwd", 900002: "child"})
+        self.assertEqual(calls[0][1], {})
         target = payload["repos"][0]["worktrees"][0]
-        self.assertEqual(sorted(target["blockers"]), [900003, 900004])
+        self.assertEqual(sorted(target["blockers"]), [900001, 900002, 900003, 900004])
         self.assertTrue(self.wt_path.exists())
 
     def test_dry_run_preview_shows_owned_processes(self):
@@ -144,6 +144,10 @@ class OwnedRunTests(GitFixtureTestCase):
     def test_plain_preview_prints_the_owned_line(self):
         snap = {OUTSIDE: proc(1), 900001: proc(OUTSIDE)}
         out = self.run_text(snap, {900001: self.tree})
+        self.assertIn("SKIP-OWNED pid=900001", out)
+
+    def test_plain_preview_names_a_reparented_process_as_kept(self):
+        out = self.run_text({900001: proc(1)}, {900001: self.tree})
         self.assertIn("SKIP-OWNED pid=900001", out)
 
     def run_text(self, snap, cwds):
@@ -165,17 +169,17 @@ class OwnedRunTests(GitFixtureTestCase):
             reap.run(opts)
         return buf.getvalue()
 
-    def test_stale_directory_kill_path_skips_owned_processes(self):
+    def test_stale_directory_path_signals_nothing(self):
         stale = self.repo / ".claude" / "worktrees" / "stale1"
         stale.mkdir(parents=True)
         tree = os.path.realpath(stale)
         snap = {OUTSIDE: proc(1), 900001: proc(OUTSIDE), 900002: proc(1)}
         calls, payload = self.run_with(snap, {900001: tree, 900002: tree})
         stale_call = next(c for c in calls if c[0] == f"stale={tree}")
-        self.assertEqual(stale_call[1], {900002: "cwd"})
+        self.assertEqual(stale_call[1], {})
         kill = next(k for k in payload["repos"][0]["kills"]
                     if any(o["tree"] == f"stale={tree}" for o in k["owned"]))
-        self.assertEqual([o["pid"] for o in kill["owned"]], [900001])
+        self.assertEqual([o["pid"] for o in kill["owned"]], [900001, 900002])
 
 
 if __name__ == "__main__":

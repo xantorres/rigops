@@ -247,7 +247,7 @@ SPEC: tuple[Key, ...] = (
     _k("reaper.archive", BOOL, False,
         "Keep the work of a tree idle past grace_days as a ref, then remove it."),
     _k("reaper.max_kills_per_tree", INT, 20,
-        "More matched processes than this under one worktree stops the reap."),
+        "Over this many matches in the orphan sweep or one dev-server tree, no signal is sent."),
     _k("reaper.orphan_min_age_s", INT, 172800,
         "Minimum runtime before a build daemon counts as orphaned."),
     _k("reaper.orphan_sweep", BOOL, False, "Run the orphan-daemon sweep."),
@@ -260,7 +260,7 @@ SPEC: tuple[Key, ...] = (
         "Regexes a dev-server command line matches; unset uses the built-in "
         "dev and watch list, set replaces it."),
     _k("reaper.kill_grace_s", NUMBER, 5,
-        "Seconds between SIGTERM and SIGKILL when clearing a worktree."),
+        "Seconds between SIGTERM and SIGKILL in the opt-in process sweeps."),
     _k("reaper.max_worktrees", INT, 5,
         "Linked worktrees per repo before it is flagged; 0 disables."),
     _k("reaper.ignored_untracked_dirs", STRINGS, ["node_modules", "dist", ".turbo"],

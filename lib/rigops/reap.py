@@ -811,8 +811,7 @@ def run(opts: Any) -> int:
                     pids = ",".join(str(b["pid"]) for b in blockers)
                     wt["blockers"] = [b["pid"] for b in blockers]
                     if not opts.json:
-                        owned_note = (" (owned by a live process outside the tree, not signalled)"
-                                      if kr.get("owned") else "")
+                        owned_note = " (not signalled)" if kr.get("owned") else ""
                         print(f"skip: {Path(wt['path']).name} -- "
                               f"{len(blockers)} live process(es) block removal "
                               f"(pids: {pids}){owned_note}")
