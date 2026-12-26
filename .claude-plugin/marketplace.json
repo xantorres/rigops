@@ -7,7 +7,7 @@
       "name": "rigops",
       "source": "./plugin",
       "description": "Weekly intervention ledger, context-tax tracker, launchd fleet doctor, and backlog governance for Claude Code rigs",
-      "version": "1.0.0rc12",
+      "version": "1.0.0",
       "license": "Apache-2.0",
       "homepage": "https://github.com/xantorres/rigops",
       "repository": "https://github.com/xantorres/rigops",
