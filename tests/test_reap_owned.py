@@ -168,9 +168,10 @@ class TextRunTests(OwnedRunTests):
         self.assertIn("skip: wt -- 2 live process(es) block removal (pids: 900001,900002)\n", out)
 
 
-def report_of(applied, apply_mode=True):
+def report_of(applied, apply_mode=True, blockers=()):
     tree = dict(verdict=reap_report.REAP, path="/repos/app-wt", branch="done", age_days=9,
-                size=4096, ignored_files=["node_modules/x.js"], applied=applied)
+                size=4096, ignored_files=["node_modules/x.js"], applied=applied,
+                blockers=list(blockers))
     result = dict(repo="/repos/app", target="origin/main", note="", worktrees=[tree])
     return reap_report.render([result], apply_mode=apply_mode)
 
@@ -193,3 +194,8 @@ class KeptTreeReportTests(unittest.TestCase):
         text = report_of(None, apply_mode=False)
         self.assertIn("reclaimable: 4.0K", text)
         self.assertIn("removes ignored: node_modules/", text)
+
+    def test_a_dry_run_leaves_out_a_tree_a_live_process_blocks(self):
+        text = report_of(None, apply_mode=False, blockers=[900001])
+        self.assertNotIn("reclaimable", text)
+        self.assertNotIn("removes ignored", text)
