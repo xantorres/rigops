@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0rc12] - 2026-12-26
+
 1.0.0 is the first stable release. From it on, `docs/CONTRACT.md` holds until 2.0: the commands, flags, exit codes, `--json` keys, state files and config keys it lists as stable change only the way its compatibility section allows.
 
 ### Changed
