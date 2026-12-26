@@ -175,7 +175,7 @@ Readers split by what they decide:
 
 - Gates and writers are strict. A malformed row or a row with a newer version exits `2`.
 - Reports are tolerant. They skip a row they can't read, print `skipped N ...` on stderr, count it in `skipped` under `--json`, and exit `0`. `ledger diff` sets `incomplete` when any row in `ledger.jsonl` or `interventions.jsonl` was skipped.
-- An unreadable state file exits `2` in the command that reads it, with two exceptions. `doctor` takes an unreadable `notified.json` or `kicked.json` as empty. In the lever checks, `doctor` reports an unreadable `ledger.jsonl` as a warning and its exit code does not change.
+- An unreadable state file exits `2` in the command that reads it, except in `doctor`. It takes an unreadable `notified.json`, `kicked.json` or `doctor/gates.json` as empty, and in the lever checks it reports an unreadable `ledger.jsonl` or `interventions.jsonl` as a warning and its exit code does not change.
 - State that guards an action fails closed. If `heal-stamps.json` or a guarded `holds.json` is unreadable, corrupt or from a newer rigops, `doctor` exits `2`. Under `doctor --heal` with launchd it also moves the file aside, restarts no job and releases no hold that run; a hung job is still stopped. `reap --apply` removes nothing when a live-session file is unreadable.
 
 Every 1.x release reads 0.10 state and state from any earlier 1.x. There is no migration tool, and an upgrade never rewrites rows already written; only `ledger write --force` replaces a row, the one for its date. An older rigops may not read state a newer one wrote, so don't share a state directory between versions.
