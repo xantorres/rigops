@@ -60,7 +60,7 @@ When both `1` and `2` apply, `2` wins. A `2` never carries a verdict, so a calle
 | `rigops jobs install`, `rigops jobs uninstall` | Done or planned; on Linux, crontab lines printed | | An unknown `--jobs` name, no persistent `rigops` on `PATH` to schedule, or a plist it cannot render or read |
 | `rigops jobs status` | Every installed job is loaded and its program passes, or nothing is installed | An installed job is not loaded or its program check fails | launchd cannot be asked or a plist cannot be read or parsed; any run on Linux |
 | `rigops config get` | Printed | The key is not set | Config unreadable |
-| `rigops config check` | Valid; unknown keys are warnings | A malformed check tag or an incomplete `ledger.list_prices` rate | Unreadable, not JSON, not an object, a key of the wrong type, or a `janitor` rule with an unknown field or a negative number |
+| `rigops config check` | Valid; unknown keys are warnings | A malformed check tag or an incomplete `ledger.list_prices` rate | Unreadable, not JSON, not an object, a key of the wrong type, or a `janitor` rule with a field its action does not have or a number that is negative or not finite |
 | `rigops authprobe` | Probe passed, or disabled | Probe failed | Config error |
 | `rigops backlog lint` | Clean, or no backlog file | Malformed lines or unknown areas | The backlog file cannot be read |
 | `rigops mine` | Printed with `--dry-run` | | Run without `--dry-run` |
@@ -185,7 +185,7 @@ Every 1.x release reads 0.10 state and state from any earlier 1.x. There is no m
 The config file is `RIGOPS_CONFIG`, or `${XDG_CONFIG_HOME:-~/.config}/rigops/config.json`. The job registry is `--registry`, then `doctor.registry`, then `${XDG_CONFIG_HOME:-~/.config}/rigops/registry.md`. That default ignores `RIGOPS_CONFIG`, so a registry next to a config file in another directory is not read. Every key, its type and its default are in [CONFIG.md](CONFIG.md#key-reference), which a test holds equal to the spec table in the code. Path values expand `~` and environment variables.
 
 - A known key with the wrong type exits `2` with `config key <path>: expected <type>, got <kind>`.
-- An unknown key is never an error at run time. `rigops config check` warns about it and exits `0`, and `rigops doctor` prints one info line and lists it in `unknown_config_keys`. A key that 0.11 removed is reported as `removed in 0.11: <key>`. One exception: a `janitor` rule with a field rigops does not know, or with a negative `keep` or `older_than_days`, is a config error and exits `2`. Nothing is deleted.
+- An unknown key is never an error at run time. `rigops config check` warns about it and exits `0`, and `rigops doctor` prints one info line and lists it in `unknown_config_keys`. A key that 0.11 removed is reported as `removed in 0.11: <key>`. One exception: a `janitor` rule with a field its action does not have, or with a number that is negative or not finite, is a config error and exits `2`. Nothing is deleted.
 - Config is code. Anything that runs a command or deletes refuses a config or registry that group or others can write, with exit `2`. [SAFETY.md](SAFETY.md) lists which commands check.
 - The hooks never fail on config. `session-start` prints `rigops: config unreadable: ...` in place of its gate line when a gate record exists and reads; `user-prompt-submit` uses the defaults.
 

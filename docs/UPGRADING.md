@@ -59,7 +59,7 @@ A gate that fails only on exit `1` misses the `2` cases. Treat any non-zero code
 - The correction and denial counts no longer handle Spanish or two author-specific denial phrases. `ledger.extra_correction_patterns`, `ledger.correction_exclude_patterns` and `ledger.extra_denial_patterns` add your own rules.
 - New keys keep the old behaviour until you set them: `reaper.precious` defaults to the list reap already used.
 - `reaper.ignored_untracked_prefixes` defaults to `[]`; it was `["coverage"]`. Set it back if an untracked `coverage*` path should count as build output.
-- A `janitor` rule with a field its action does not have, or with a negative `keep` or `older_than_days`, is a config error. It stops the commands that read the config with exit `2`, and `rigops config check` names the rule.
+- A `janitor` rule with a field its action does not have, or with a number that is negative or not finite, is a config error. It stops the commands that read the config with exit `2`, and `rigops config check` names the rule.
 - `rigops reap` signals no process to remove a worktree. A tree with a live process is kept until the process ends.
 
 ## State

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -105,8 +106,13 @@ def obj(**fields: Type) -> Type:
 def _not_negative(inner: Type) -> Type:
     def check(value: Any, path: str) -> None:
         inner.check(value, path)
-        if not value >= 0:
-            raise RigopsError(f"config key {path}: expected 0 or more, got {value}")
+        try:
+            usable = 0 <= float(value) < math.inf
+        except OverflowError:
+            usable = False
+        if not usable:
+            raise RigopsError(f"config key {path}: expected a finite number, 0 or more, "
+                              f"got {value}")
     return Type(f"{inner.label}, 0 or more", check)
 
 
@@ -114,12 +120,13 @@ JANITOR_ACTIONS = {
     "report": {},
     "delete": {},
     "keep_newest_n": {"keep": _not_negative(INT)},
-    "truncate": {"keep_lines": INT, "archive": BOOL},
-    "command": {"command": STRING, "timeout_s": NUMBER},
+    "truncate": {"keep_lines": _not_negative(INT), "archive": BOOL},
+    "command": {"command": STRING, "timeout_s": _not_negative(NUMBER)},
 }
 _JANITOR_COMMON = {
     "name": STRING, "path": STRING, "glob": STRING,
-    "older_than_days": _not_negative(NUMBER), "max_depth": INT, "dirs": BOOL, "only_empty": BOOL,
+    "older_than_days": _not_negative(NUMBER), "max_depth": _not_negative(INT),
+    "dirs": BOOL, "only_empty": BOOL,
 }
 
 
