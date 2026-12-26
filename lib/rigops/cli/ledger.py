@@ -165,7 +165,7 @@ def _accept_suffix(entry: dict) -> str:
 
 def _interventions_between(baseline_date: str, latest_date: str) -> tuple:
     entries, skipped = state.read_rows(state.state_dir() / "interventions.jsonl", _has_date)
-    window = [e for e in entries if baseline_date < e.get("date", "") <= latest_date]
+    window = [e for e in entries if baseline_date <= e.get("date", "") < latest_date]
     window.sort(key=lambda e: (e.get("date", ""), e.get("ts", "")))
     return window, skipped
 
@@ -199,7 +199,7 @@ def _derived_between(cfg: dict, baseline_date: str, latest_date: str) -> list:
         for block in (out or "").split("\x1e")[1:]:
             head, _, names = block.partition("\n")
             sha, date, subject = head.split("\x1f", 2)
-            if baseline_date < date <= latest_date:
+            if baseline_date <= date < latest_date:
                 files = [n for n in names.splitlines() if n]
                 found.append({"date": date, "text": subject, "repo": repo.name, "commit": sha,
                               "files": files, "derived": True})

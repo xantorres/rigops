@@ -53,10 +53,10 @@ share, and the fixed context tax byte count. `note TEXT` (`cmd_note`) appends
 `{ts, date, text}` to `interventions.jsonl`, independent of the ledger row
 shape. `diff` (`cmd_diff`) computes deltas between two rows via
 `levers.compute_deltas` and pulls the interventions that fall inside the
-window with `_interventions_between`, whose join is a strict half-open range:
-`baseline_date < date <= latest_date`. An intervention noted on the baseline
-date belongs to the period before it, not the one being measured; one noted on
-the latest date is still in scope.
+window with `_interventions_between`, whose join is a half-open range:
+`baseline_date <= date < latest_date`. An intervention noted on the baseline
+date belongs to the period being measured; one noted on the latest date
+belongs to the next period, since that row measured the days before it.
 
 `ledger.jsonl` is the source of truth; `ledger.md` is fully regenerated from
 it on every write (`levers.render_markdown`), so adding a lever column never

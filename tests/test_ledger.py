@@ -600,9 +600,8 @@ class LedgerDiffTests(EnvIsolatedTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             env = self._env_for(tmp)
             self._seed_rows(tmp)
-            # baseline == 2026-08-08 (excluded), inside window, latest == 2026-08-15 (included),
-            # after latest (excluded).
-            _run_ledger(["note", "before-window-note", "--at", "2026-08-08"], env)
+            _run_ledger(["note", "before-window-note", "--at", "2026-08-07"], env)
+            _run_ledger(["note", "baseline-day-note", "--at", "2026-08-08"], env)
             _run_ledger(["note", "mid-window-note", "--at", "2026-08-10"], env)
             _run_ledger(["note", "latest-day-note", "--at", "2026-08-15"], env)
             _run_ledger(["note", "after-window-note", "--at", "2026-08-16"], env)
@@ -621,12 +620,13 @@ class LedgerDiffTests(EnvIsolatedTestCase):
                 {"old": 1600, "new": 1400, "delta": -200, "pct": -12.5, "comparable": True},
             )
             texts = [e["text"] for e in payload["interventions"]]
-            self.assertEqual(texts, ["mid-window-note", "latest-day-note"])
+            self.assertEqual(texts, ["baseline-day-note", "mid-window-note"])
 
             text_result = _run_ledger(["diff"], env)
+            self.assertIn("baseline-day-note", text_result.stdout)
             self.assertIn("mid-window-note", text_result.stdout)
-            self.assertIn("latest-day-note", text_result.stdout)
             self.assertNotIn("before-window-note", text_result.stdout)
+            self.assertNotIn("latest-day-note", text_result.stdout)
             self.assertNotIn("after-window-note", text_result.stdout)
             self.assertIn("Interventions in this window:", text_result.stdout)
 
@@ -775,6 +775,7 @@ class DerivedInterventionsTests(EnvIsolatedTestCase):
         _commit(repo, "CLAUDE.md", "trim the always-loaded rules", "2026-08-10T12:00:00+00:00")
         _commit(repo, "README.md", "readme only", "2026-08-11T12:00:00+00:00")
         _commit(repo, "tools/settings.json", "drop a server", "2026-08-12T12:00:00+00:00")
+        _commit(repo, "CLAUDE.md", "latest-day edit", "2026-08-15T12:00:00+00:00")
         _commit(repo, "CLAUDE.md", "after the window", "2026-08-16T12:00:00+00:00")
         cfg = {"ledger": {"derive_interventions": [spec(repo)]}}
         (Path(tmp) / "config.json").write_text(json.dumps(cfg))
@@ -791,15 +792,16 @@ class DerivedInterventionsTests(EnvIsolatedTestCase):
             _run_ledger(["note", "manual-note", "--at", "2026-08-11"], env)
             payload = json.loads(_run_ledger(["diff", "--json"], env).stdout)
             self.assertEqual([e["text"] for e in payload["derived"]],
-                             ["trim the always-loaded rules", "drop a server"])
-            self.assertEqual(payload["derived"][1]["files"], ["tools/settings.json"])
+                             ["baseline-day edit", "trim the always-loaded rules", "drop a server"])
+            self.assertEqual(payload["derived"][2]["files"], ["tools/settings.json"])
             self.assertEqual([e["text"] for e in payload["interventions"]], ["manual-note"])
             lines = _run_ledger(["diff"], env).stdout.splitlines()
             notes = lines[lines.index("Interventions in this window:") + 1:]
             self.assertEqual([ln.split("  ")[1] for ln in notes],
-                             ["trim the always-loaded rules", "manual-note", "drop a server"])
+                             ["baseline-day edit", "trim the always-loaded rules", "manual-note",
+                              "drop a server"])
             self.assertIn("[derived rig@", notes[0])
-            self.assertNotIn("[derived", notes[1])
+            self.assertNotIn("[derived", notes[2])
 
     def test_paths_narrow_what_counts(self):
         with tempfile.TemporaryDirectory() as tmp:
