@@ -124,7 +124,8 @@ class RunCapturedKillsProcessGroupTests(EnvIsolatedTestCase):
             while time.time() < deadline:
                 try:
                     os.killpg(pgid, 0)
-                except ProcessLookupError:
+                except (ProcessLookupError, PermissionError):
+                    # macOS answers EPERM while the killed group waits to be reaped.
                     gone = True
                     break
                 time.sleep(0.05)
