@@ -10,7 +10,8 @@ Rules live under ``doctor.levers.rules``, one per ledger column:
 - ``max``: the latest row must not exceed it (a lever whose right value is zero).
 - ``min``: the latest row must not fall below it (a floor).
 - ``rise_pct`` / ``drop_pct``: the latest row must not move further than this, in
-  the worse direction, from the median of the weekly rows before it.
+  the worse direction, from the median of the weekly rows before it that counted
+  the lever the same way.
 
 Built-in rules (``DEFAULT_RULES``) watch the core cost columns without any
 config; a user rule replaces the built-in one for its lever, ``null`` turns a
@@ -28,7 +29,7 @@ import json
 import statistics
 from datetime import date, timedelta
 
-from rigops import core
+from rigops import core, ledger_row
 
 AREA = "metrics"
 CHECK = "levers"
@@ -204,7 +205,9 @@ def _judge_lever(lever, rule, series, accepted, ledger) -> list:
         anchor = [r["date"] for r in earlier if r["date"] <= accepted]
         if anchor:
             earlier = [r for r in earlier if r["date"] >= anchor[-1]]
-    history = [r for r in earlier if _number(r.get(lever))][-BASELINE_ROWS:]
+    history = [r for r in earlier
+               if _number(r.get(lever)) and ledger_row.comparable(lever, r, latest)]
+    history = history[-BASELINE_ROWS:]
     if len(history) < MIN_BASELINE_ROWS:
         return found
     baseline = statistics.median(r[lever] for r in history)

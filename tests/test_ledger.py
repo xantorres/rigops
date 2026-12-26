@@ -462,6 +462,18 @@ class CostBySurfaceTests(unittest.TestCase):
         capped = cost.split([over])
         self.assertEqual(capped["cache_write"], 20.0)
 
+    def test_summary_line_does_not_compare_rows_counted_another_way(self):
+        old = dict(date="2026-08-08", eit_per_turn=5000)
+        row = dict(date="2026-08-15", eit_per_turn=10000, metric_defs=dict(counting=2))
+        line = levers.summary_line(row, old, None, dict())
+        self.assertIn("(vs 2026-08-08 not comparable)", line)
+
+    def test_summary_line_compares_rows_counted_the_same_way(self):
+        old = dict(date="2026-08-08", eit_per_turn=5000, metric_defs=dict(counting=2))
+        row = dict(date="2026-08-15", eit_per_turn=10000, metric_defs=dict(counting=2))
+        line = levers.summary_line(row, old, None, dict())
+        self.assertIn("(vs 2026-08-08 +100%)", line)
+
     def test_summary_line_shows_surfaces(self):
         row = {
             "date": "2026-08-15", "turns": 1, "sessions": 1,

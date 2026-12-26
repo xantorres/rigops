@@ -682,6 +682,24 @@ class CheckLeversTests(unittest.TestCase):
             [f.key for f in self._judge(rows, [accepted], rules=rules)], ["cache_hit_pct:min"]
         )
 
+    def test_a_band_ignores_rows_counted_another_way(self):
+        rows = self._rows(out_per_turn=[1000, 1000, 1000, 2000])
+        rows[-1]["metric_defs"] = dict(counting=2)
+        self.assertEqual(self._judge(rows, rules=dict(out_per_turn=dict(rise_pct=15))), [])
+
+    def test_a_band_keeps_rows_counted_the_same_way(self):
+        rows = self._rows(out_per_turn=[1000, 1000, 1000, 2000])
+        for row in rows:
+            row["metric_defs"] = dict(counting=2)
+        findings = self._judge(rows, rules=dict(out_per_turn=dict(rise_pct=15)))
+        self.assertEqual([f.key for f in findings], ["out_per_turn:rise_pct"])
+
+    def test_a_band_on_a_column_not_read_from_transcripts_spans_the_counting_change(self):
+        rows = self._rows(fixed_tax_b=[1000, 1000, 1000, 2000])
+        rows[-1]["metric_defs"] = dict(counting=2)
+        findings = self._judge(rows, rules=dict(fixed_tax_b=dict(rise_pct=10)))
+        self.assertEqual([f.key for f in findings], ["fixed_tax_b:rise_pct"])
+
     def test_single_row_judges_limits_but_not_bands(self):
         rows = self._rows(denials_headless=[3], out_per_turn=[9999], cache_hit_pct=[1.0])
         self.assertEqual([f.key for f in self._judge(rows)], ["denials_headless:max"])

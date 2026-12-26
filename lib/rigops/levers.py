@@ -359,10 +359,15 @@ def summary_line(row: dict, prev: dict | None, base: dict | None, watch_projects
     parts = [f"ledger {row['date']}" + (f" [{row['label']}]" if row.get("label") else "") + ":"]
     e = row.get("eit_per_turn")
     deltas = []
+    def against(other: dict) -> str:
+        if not ledger_row.comparable("eit_per_turn", other, row):
+            return f"vs {other['date']} not comparable"
+        return f"vs {other['date']} {pct_delta(e, other.get('eit_per_turn'))}"
+
     if prev and prev.get("date") != row["date"]:
-        deltas.append(f"vs {prev['date']} {pct_delta(e, prev.get('eit_per_turn'))}")
+        deltas.append(against(prev))
     if base and base is not prev:
-        deltas.append(f"vs {base['date']} {pct_delta(e, base.get('eit_per_turn'))}")
+        deltas.append(against(base))
     delta_suffix = f" ({', '.join(deltas)})" if deltas else ""
     parts.append(f"EIT/turn {format_cell('eit_per_turn', e)}" + delta_suffix)
     parts.append(f"| ctx p50 {format_cell('ctx_p50', row.get('ctx_p50'))}")
